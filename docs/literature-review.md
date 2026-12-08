@@ -64,6 +64,10 @@ The main text is the synthesis; the companion files preserve per-paper methods,
 access limits and search records. Do not count duplicate papers appearing in
 multiple files, or working-paper and published versions, as additional evidence.
 
+The later [game-management supplement](literature/game-management.md) ranks
+decision studies for the end-of-half solver and records newly retrieved work on
+timeouts, kicking, and opposing play calls.
+
 ## What we are actually building
 
 The [project contract](https://github.com/commanderjcc/football-mdp/blob/9850cd2660a1f064291180835b530b52a76267ba/docs/model.md), [family guide](https://github.com/commanderjcc/football-mdp/blob/9850cd2660a1f064291180835b530b52a76267ba/docs/model-families.md), and

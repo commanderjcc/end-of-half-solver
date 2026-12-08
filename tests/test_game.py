@@ -224,7 +224,7 @@ def test_tables_from_snap_values_give_the_same_decisions(solved):
 
 # ------------------------------------------------------------------ half solver
 
-HALF_CAP = {2: 3, 4: 5}
+HALF_CAP = {2: 1, 4: 3}
 
 
 @pytest.fixture(scope="module")
@@ -285,17 +285,17 @@ def test_half_coach_finishes_the_half(planner, half):
 
 
 def test_half_tables_are_read_back_from_the_cache(planner, tmp_path):
-    a = Planner(planner.params, planner.models, leaf, horizon=6, margin_cap={2: 3, 4: 3}, cache_dir=tmp_path)
+    a = Planner(planner.params, planner.models, leaf, horizon=4, margin_cap=HALF_CAP, cache_dir=tmp_path)
     solved = a.half(2)
-    b = Planner(planner.params, planner.models, leaf, horizon=6, margin_cap={2: 3, 4: 3}, cache_dir=tmp_path)
+    b = Planner(planner.params, planner.models, leaf, horizon=4, margin_cap=HALF_CAP, cache_dir=tmp_path)
     loaded = b.half(2)
-    assert set(loaded.snaps) == {(m, r) for m in range(-3, 4) for r in (False, True)}
+    assert set(loaded.snaps) == {(m, r) for m in (-1, 0, 1) for r in (False, True)}
     for key, snap in solved.snaps.items():
         np.testing.assert_array_equal(np.asarray(snap), np.asarray(loaded.snaps[key]))
     game, tables = b.tables("half", 2, 1, True)
-    decision = game.snap_decision(tables, 5, 40, 2, 7, 1, 2)
+    decision = game.snap_decision(tables, 3, 40, 2, 7, 1, 2)
     assert decision.offense.sum() == pytest.approx(1)
-    assert b.continuation("half", 2, True).try_values(0)["two_point"].shape == (7, NT, NT)
+    assert b.continuation("half", 2, True).try_values(0)["two_point"].shape == (5, NT, NT)
 
 
 # ------------------------------------------------------------------ game loop

@@ -70,7 +70,7 @@ def _init(args: dict) -> None:
                       defense_calls=calls, keep=2)
     policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], tuple(range(2021, args["season"])))
     coaches = {"empirical": EmpiricalCoach(policy, EmpiricalClockPolicy(models.clock)),
-               "lindsey": SolverCoach(planner, "lindsey"), "possession": SolverCoach(planner, "possession")}
+               **{kind: SolverCoach(planner, kind) for kind in ("lindsey", "possession", "half")}}
     _W.update(kernel=kernel, models=models, planner=planner, coaches=coaches)
 
 
@@ -81,11 +81,15 @@ def _solve(key: tuple) -> tuple:
 
 
 def planning_keys(kinds: set[str], margin_cap: dict[int, int]) -> list[tuple]:
-    """Every (kind, quarter, margin, receives) a solver coach can query; margins beyond the cap are clamped."""
-    keys = [(k, 4, m, False) for m in range(-margin_cap[4], margin_cap[4] + 1) for k in sorted(kinds)]
-    keys += [(k, 2, m, r) for m in range(-margin_cap[2], margin_cap[2] + 1) for r in (False, True)
-             for k in sorted(kinds)]
-    return sorted(keys, key=lambda key: (abs(key[2]), key))
+    """Every (kind, quarter, margin, receives) a solver coach can query; margins beyond the cap are clamped.
+
+    One ``half`` key per quarter solves all of that quarter's margins together; those go first.
+    """
+    halves = [("half", q, 0, False) for q in (2, 4) if "half" in kinds]
+    kinds = sorted(kinds - {"half"})
+    keys = [(k, 4, m, False) for m in range(-margin_cap[4], margin_cap[4] + 1) for k in kinds]
+    keys += [(k, 2, m, r) for m in range(-margin_cap[2], margin_cap[2] + 1) for r in (False, True) for k in kinds]
+    return halves + sorted(keys, key=lambda key: (abs(key[2]), key))
 
 
 def _play(task: dict) -> dict:

@@ -1,0 +1,118 @@
+"""Search correctness against known games and the actual transition simulator."""
+from dataclasses import replace
+
+import numpy as np
+import pytest
+from football_transition.core.rules import GameState
+from football_transition.kernel.sampler import ScrimmageKernel
+from football_transition.transition import Models
+from test_game import leaf, synthetic_params
+
+from end_of_half.coaches import Planner
+from end_of_half.mcts import MCTSCoach, SearchResult, _Bandit
+from end_of_half.play import HalfContext, play_half
+
+
+@pytest.fixture(scope="module")
+def coach():
+    params = synthetic_params()
+    planner = Planner(params, Models.load(), leaf, defense_calls=("balanced_zone",))
+    return MCTSCoach(planner, ScrimmageKernel({}, None, params), simulations=1024)
+
+
+def state(**kwargs):
+    return GameState("A", "B", 8, down=4, yards_to_go=5, offense_score=0, defense_score=2,
+                     quarter=4, seconds_remaining=1, offense_timeouts=0, defense_timeouts=0, **kwargs)
+
+
+def test_simultaneous_bandits_learn_mixed_matching_pennies():
+    row = _Bandit(("heads", "tails"), 0.2)
+    col = _Bandit(("heads", "tails"), 0.2)
+    rng = np.random.default_rng(42)
+    for _ in range(20000):
+        i, pi = row.draw(rng)
+        j, pj = col.draw(rng)
+        row.update(i, pi, float(i == j))
+        col.update(j, pj, float(i != j))
+    np.testing.assert_allclose(row.strategy, [0.5, 0.5], atol=0.08)
+    np.testing.assert_allclose(col.strategy, [0.5, 0.5], atol=0.08)
+
+
+def test_winning_field_goal_with_no_table_solves(coach, monkeypatch):
+    def forbidden(*args, **kwargs):
+        pytest.fail("Q4 search must not build possession tables or planning laws")
+
+    monkeypatch.setattr(coach.planner, "tables", forbidden)
+    monkeypatch.setattr(coach.planner, "game", forbidden)
+    result = coach.search(HalfContext(4), state(), np.random.default_rng(0))
+    fg = result.offense_actions.index("field_goal")
+    assert result.offense[fg] > 0.65
+    assert result.value > 0.6
+    assert result.simulations == 1024
+    assert 1 <= result.nodes <= result.simulations
+    np.testing.assert_allclose(result.offense.sum(), 1)
+    np.testing.assert_allclose(result.defense.sum(), 1)
+
+
+def test_seed_reproduces_search(coach):
+    a = coach.search(HalfContext(4), state(), np.random.default_rng(7))
+    b = coach.search(HalfContext(4), state(), np.random.default_rng(7))
+    np.testing.assert_array_equal(a.offense, b.offense)
+    assert a.value == b.value
+
+
+def test_sides_share_one_search_but_repeated_games_do_not(coach, monkeypatch):
+    calls = []
+
+    def search(*args, **kwargs):
+        calls.append(1)
+        return SearchResult(("kneel",), ("balanced_zone",), np.ones(1), np.ones(1), 0.5, 1, 1)
+
+    monkeypatch.setattr(coach, "search", search)
+    rng = np.random.default_rng(3)
+    for _ in range(2):
+        coach.snap(HalfContext(4), state(), "offense", rng)
+        coach.snap(HalfContext(4), state(), "defense", rng)
+    assert len(calls) == 2
+
+
+def test_clock_timeout_priority_and_team_utility(coach):
+    dead = replace(state(), seconds_remaining=20, clock_restart="running",
+                   offense_timeouts=1, defense_timeouts=1)
+    after, stage = coach._advance(dead, "clock", "timeout", "timeout", np.random.default_rng(2))
+    assert (after.offense_timeouts, after.defense_timeouts, stage) == (0, 1, "play")
+    assert after.seconds_remaining > 0 and after.clock_restart == "snap"
+    # The opponent now leads: utility follows named teams, not possession.
+    terminal = replace(state(), offense="B", defense="A", offense_score=2, defense_score=0,
+                       phase="period_end", seconds_remaining=0)
+    assert coach._value(HalfContext(4), terminal, "A") == 0
+    assert coach._value(HalfContext(4), terminal, "B") == 1
+
+
+def test_search_continues_across_turnover(coach):
+    # A fourth-down spike changes possession. Search must reach the opponent's snap.
+    after, stage = coach._advance(replace(state(), seconds_remaining=30), "play", "spike",
+                                 "balanced_zone", np.random.default_rng(0))
+    assert after.offense == "B" and stage == "play"
+    result = coach.search(HalfContext(4), after, np.random.default_rng(4))
+    assert 0 <= result.value <= 1
+    assert result.nodes > 1
+
+
+@pytest.mark.parametrize("quarter", [2, 4])
+def test_mcts_coach_completes_half(coach, quarter):
+    small = MCTSCoach(coach.planner, coach.kernel, simulations=16)
+    start = replace(state(), quarter=quarter, seconds_remaining=8)
+    context = HalfContext(quarter, "B" if quarter == 2 else None)
+    result = play_half(start, "A", {"A": small, "B": small}, context, kernel=coach.kernel,
+                       models=coach.planner.models, rng=np.random.default_rng(8),
+                       end_value=lambda m: float(m > 0))
+    assert result.status == "complete"
+    assert 0 <= result.utility <= 1
+
+
+def test_search_budget_and_clock_stage_validation(coach):
+    with pytest.raises(ValueError, match="positive"):
+        MCTSCoach(coach.planner, coach.kernel, simulations=0)
+    with pytest.raises(ValueError, match="running/ready"):
+        coach.search(HalfContext(4), state(), np.random.default_rng(0), stage="clock")

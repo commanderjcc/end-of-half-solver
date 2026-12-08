@@ -30,6 +30,7 @@ from football_transition.transition.clock import EmpiricalClockPolicy
 from football_transition.transition.empirical_policy import EmpiricalPolicy
 
 from end_of_half.coaches import EmpiricalCoach, Planner, SolverCoach
+from end_of_half.mcts import MCTSCoach
 from end_of_half.play import HalfContext, play_half
 from end_of_half.value import DEFAULT_PATH, WinProbability, receives_second_half
 
@@ -78,7 +79,9 @@ def _init(args: dict) -> None:
                       defense_calls=calls, keep=KEEP_TABLES, max_to_go=args["max_to_go"])
     policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], tuple(range(2021, args["season"])))
     coaches = {"empirical": EmpiricalCoach(policy, EmpiricalClockPolicy(models.clock)),
-               "lindsey": SolverCoach(planner, "lindsey"), "possession": SolverCoach(planner, "possession")}
+               "lindsey": SolverCoach(planner, "lindsey"), "possession": SolverCoach(planner, "possession"),
+               "mcts": MCTSCoach(planner, kernel, simulations=args["mcts_simulations"],
+                                 max_depth=args["mcts_depth"])}
     _W.update(kernel=kernel, models=models, planner=planner, coaches=coaches)
 
 
@@ -90,6 +93,7 @@ def _solve(key: tuple) -> tuple:
 
 def planning_keys(kinds: set[str], margin_cap: dict[int, int]) -> list[tuple]:
     """Every (kind, quarter, margin, receives) a solver coach can query; margins beyond the cap are clamped."""
+    kinds = kinds & {"lindsey", "possession"}  # MCTS searches only when a decision is queried.
     keys = [(k, 4, m, False) for m in range(-margin_cap[4], margin_cap[4] + 1) for k in sorted(kinds)]
     keys += [(k, 2, m, r) for m in range(-margin_cap[2], margin_cap[2] + 1) for r in (False, True)
              for k in sorted(kinds)]
@@ -151,11 +155,18 @@ def main() -> None:
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--no-prevent", action="store_true", help="solver coaches never call or plan for Prevent")
+    parser.add_argument("--mcts-simulations", type=int, default=512, help="trajectories per MCTS decision")
+    parser.add_argument("--mcts-depth", type=int, default=80, help="simulator transitions per trajectory")
     parser.add_argument("--output", type=Path, help="default reports/tournament, quick reports/tournament-quick")
     args = parser.parse_args()
     for name, value in (QUICK if args.quick else FULL).items():
         if getattr(args, name) is None:
             setattr(args, name, value)
+    if args.mcts_simulations < 1 or args.mcts_depth < 1:
+        parser.error("MCTS simulations and depth must be positive")
+    names = {name for pair in args.pairs.split(",") for name in pair.split("|")}
+    if names - {"empirical", "lindsey", "possession", "mcts"}:
+        parser.error("unknown coach in --pairs")
 
     pool = scenarios(args.raw_root, args.season)
     rng = np.random.default_rng(args.seed)
@@ -174,7 +185,7 @@ def main() -> None:
     # Group work by planning key so each worker's table cache is reused.
     tasks.sort(key=lambda t: (t["scenario"]["qtr"], t["scenario"]["margin"], t["pair"], t["scenario_id"]))
     init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "cache_dir", "dataset", "raw_root", "season",
-                                          "no_prevent", "max_to_go")}
+                                          "no_prevent", "max_to_go", "mcts_simulations", "mcts_depth")}
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []
@@ -197,6 +208,7 @@ def main() -> None:
     summary = {"season": args.season, "scenarios_per_quarter": args.scenarios, "reps": args.reps,
                "max_to_go": args.max_to_go, "seconds": round(time.time() - started),
                "solver_defense_calls": "no Prevent" if args.no_prevent else "all four",
+               "mcts_simulations": args.mcts_simulations, "mcts_depth": args.mcts_depth,
                "seed": args.seed, "scenario_pool": {int(q): int(n) for q, n in pool.qtr.value_counts().items()},
                "status": frame.status.value_counts().to_dict(), "results": summarize(frame)}
     (args.output / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")

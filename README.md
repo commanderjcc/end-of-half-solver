@@ -1,4 +1,21 @@
-# end-of-half-solver
+<p align="center">
+  <img src="assets/logo.svg" width="120" height="120" alt="end-of-half-solver logo: a two-minute backward-induction stopwatch with twin offense and defense pushers, a 4x4 payoff matrix with a highlighted 2x2 Shapley-Snow kernel and Nash mixture bars, over max_p min_q p^T V_t q">
+</p>
+
+<h1 align="center">end-of-half-solver</h1>
+
+<p align="center">
+  <b>Game-theoretic end-of-half NFL coaching solver</b>
+</p>
+
+<p align="center">
+  <a href="reports/README.md"><b>Results</b></a> ·
+  <a href="docs/literature-review.md">Literature Review</a> ·
+  <a href="#layout">Layout</a> ·
+  <a href="#setup">Setup</a>
+</p>
+
+---
 
 What do optimal head-coaching decisions look like at the end of Q2 and Q4? This repository treats the end of an NFL half as a zero-sum stochastic game between two coaches and solves it approximately, following Melville et al.'s *Extensive Investigation of Strategies in Baseball* (BYU, SSAC 2025).
 

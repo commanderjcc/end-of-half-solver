@@ -41,6 +41,26 @@ ln -s /path/to/football-mdp/data/dataset data/dataset
 
 `reports/README.md` has the commands that reproduce the results.
 
+## Faster iteration
+
+A tournament spends its time solving the 182 tables (each change to the planning code invalidates them) and then playing the games. For quick turnarounds, run on a whole ORC node with the quick preset:
+
+```sh
+sbatch scripts/tournament.sbatch --quick                       # 40 scenarios per quarter, 2 reps, yards to go planned up to 10
+sbatch scripts/tournament.sbatch --quick --pairs "possession|empirical"  # skips the Lindsey tables and two thirds of the games
+```
+
+Measured on ORC (24 CPUs unless noted), with 100 scenarios × 4 reps as the full run:
+
+| Run | Wall time |
+| --- | --- |
+| Full, 6 CPUs, before this change | 1 h 57 min |
+| Full, 6 CPUs | 1 h 37 min (same scores) |
+| `--quick`, cold table cache | 19 min |
+| `--quick`, warm table cache (only non-planning code changed) | 13 min |
+
+Quick scores land within the full run's intervals but are wider (e.g. Q4 possession vs empirical 0.584 [0.541, 0.631] against 0.566 [0.545, 0.588]). Confirm a result with a full run before reporting it.
+
 ## Updating football-mdp
 
 Bump `rev` in `pyproject.toml` and run `uv lock`. The table cache key covers the kernel parameters, leaf, models and this package's planning code, but not football-mdp's source. If football-mdp changes how a transition behaves, delete `data/game/tables/` before you rerun anything.

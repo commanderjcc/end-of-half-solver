@@ -226,6 +226,7 @@ class Continuation:
             mask = atoms.points == pts
             out += np.einsum("tnab,n->tab", self._rare_kick_score(margin, int(pts), o_kicks)[idx[:, mask]],
                              atoms.probability[mask])
+        out[ts == 0] = self.end(margin)  # a score at 0:00 ends the half after its try: no kickoff
         return out
 
     def _rare_kick_score(self, margin: int, kicker_points: int, kicker_is_o: bool) -> np.ndarray:

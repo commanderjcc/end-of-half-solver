@@ -157,7 +157,7 @@ class Planner:
             return self._halves[quarter]
         laws, cap = self.laws(quarter), self.margin_cap[quarter]
         keys = [(m, r) for m in range(-cap, cap + 1) for r in ((False, True) if quarter == 2 else (False,))]
-        paths = {k: self.cache_dir / f"half_q{quarter}_m{k[0]}_r{int(k[1])}.npy" for k in keys} \
+        paths = {k: self.cache_dir / f"half_q{quarter}_c{cap}_m{k[0]}_r{int(k[1])}.npy" for k in keys} \
             if self.cache_dir else None
         if paths is None or not all(p.exists() for p in paths.values()):
             half = HalfGame(laws, self.leaf, cap, defense_calls=self.calls)

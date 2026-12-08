@@ -271,6 +271,26 @@ def test_half_leader_kneels_out_without_a_floor(half):
     assert 0.0 < cont.opp_ball(-3)[HORIZON, 50, 3, 0] < 1.0
 
 
+def test_no_kickoff_after_a_score_at_zero(half):
+    _, h = half
+    cont = h.continuation(False)
+    # A touchdown as time expires: the try is untimed and the half ends, whatever the kick laws say.
+    for margin in (-7, -1, 0, 2):
+        values = cont.try_values(margin)
+        for name, p in cont.laws.tries.items():
+            win = 1.0 if margin + 6 + (1 if name == "extra_point" else 2) > 0 else 0.0
+            tie = 0.5 if margin + 6 + (1 if name == "extra_point" else 2) == 0 else 0.0
+            miss = 1.0 if margin + 6 > 0 else 0.5 if margin + 6 == 0 else 0.0
+            assert values[name][0] == pytest.approx(p * (win + tie) + (1 - p) * miss)
+
+
+def test_half_cache_is_keyed_by_the_margin_cap(planner, tmp_path):
+    for cap in (2, 1):  # the narrower planner must not reuse the wider solve's files
+        p = Planner(planner.params, planner.models, leaf, horizon=2, margin_cap={2: cap, 4: cap}, cache_dir=tmp_path)
+        assert set(p.half(4).snaps) == {(m, False) for m in range(-cap, cap + 1)}
+    assert len(list(tmp_path.rglob("half_q4_*.npy"))) == 5 + 3
+
+
 def test_half_coach_finishes_the_half(planner, half):
     p, _ = half
     kernel = ScrimmageKernel({}, None, synthetic_params())

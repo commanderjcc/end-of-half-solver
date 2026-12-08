@@ -99,10 +99,12 @@ Clock choices preserve offensive timeout priority. Nearby outcomes share
 whole-second/yard tree keys; simulated states retain their original precision.
 
 New nodes use a simple rollout policy through the rest of the half. The depth
-limit counts plays, clock advances and special-team transitions; cutoffs use
-the win-probability leaf. Q4 terminal values score wins/ties/losses exactly;
+limit counts plays, clock advances and special-team transitions. Cutoffs use
+the win-probability leaf at scrimmage states; pending tries and kicks are
+integrated with the existing planning laws first. An untimed final try uses
+exact conversion probabilities and terminal values. Q4 terminal values score wins/ties/losses exactly;
 Q2 uses the existing halftime boundary. Search does not use possession tables,
-although the Q2 boundary still initializes existing planning laws. Smaller
+although the Q2 boundary and special-teams cutoffs still initialize planning laws. Smaller
 budgets make iteration cheaper but noisier. This is an experimental strategy,
 with no equilibrium guarantee or measured improvement on fitted-data games yet.
 Existing default tournament pairings and table coaches are unchanged.

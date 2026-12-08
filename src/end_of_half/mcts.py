@@ -19,6 +19,7 @@ from football_transition.transition.step import step
 from .coaches import Planner, kneel_out
 from .laws import FG_MAX_YARDLINE, PUNT_MIN_YARDLINE
 from .play import HalfContext, Side
+from .possession import Continuation
 
 
 class _Bandit:
@@ -77,6 +78,18 @@ class MCTSCoach:
         self.planner, self.kernel = planner, kernel
         self.simulations, self.max_depth, self.exploration = simulations, max_depth, exploration
         self._last: tuple | None = None
+        self._continuations: dict[tuple[int, bool], Continuation] = {}
+
+    def _continuation(self, quarter: int, receives: bool) -> Continuation:
+        key = quarter, receives
+        if key not in self._continuations:
+            self._continuations[key] = Continuation(self.planner.laws(quarter), self.planner.leaf, receives)
+        return self._continuations[key]
+
+    def _end(self, quarter: int, margin: int, receives: bool) -> float:
+        if quarter == 4:
+            return 1.0 if margin > 0 else 0.5 if margin == 0 else 0.0
+        return self._continuation(quarter, receives).end(margin)
 
     def _actions(self, state: GameState, stage: str) -> tuple[tuple[str, ...], tuple[str, ...]]:
         if stage == "clock":
@@ -112,8 +125,23 @@ class MCTSCoach:
         margin = state.offense_score - state.defense_score
         receives = context.quarter == 2 and context.second_half_receiver == state.offense
         if state.phase in {"period_end", "final"}:
-            own = ((1.0 if margin > 0 else 0.5 if margin == 0 else 0.0) if context.quarter == 4
-                   else self.planner.end_value(2, margin, receives))
+            own = self._end(context.quarter, margin, receives)
+        elif state.phase == "try" and state.seconds_remaining == 0:
+            # The untimed try must be taken before applying the terminal utility.
+            miss = self._end(context.quarter, margin, receives)
+            own = max(p * self._end(context.quarter, margin + points, receives) + (1 - p) * miss
+                      for action, points in (("extra_point", 1), ("two_point", 2))
+                      for p in (self.planner.models.try_probabilities[action],))
+        elif state.phase in {"try", "kickoff", "free_kick"}:
+            # The leaf describes scrimmage snaps. Integrate the outstanding
+            # special-teams transition before evaluating its next possession.
+            cont = self._continuation(context.quarter, receives)
+            index = (round(min(state.seconds_remaining, self.planner.horizon)),
+                     state.offense_timeouts, state.defense_timeouts)
+            if state.phase == "try":
+                own = max(float(v[index]) for v in cont.try_values(margin - 6).values())
+            else:
+                own = float((cont.kick(margin) if state.phase == "kickoff" else cont.free_kick(margin))[index])
         else:
             own = float(self.planner.leaf(margin, state.quarter, state.seconds_remaining, state.yardline_100,
                                          state.down, state.yards_to_go, state.offense_timeouts,
@@ -150,11 +178,11 @@ class MCTSCoach:
                 if rollout:
                     o, d = self._rollout_actions(state, current, rng)
                 else:
+                    actions, calls = self._actions(state, current)
                     key = (current, replace(state, seconds_remaining=round(state.seconds_remaining),
                                             yardline_100=min(99, max(1, round(state.yardline_100))),
-                                            yards_to_go=max(1, round(state.yards_to_go))))
+                                            yards_to_go=max(1, round(state.yards_to_go))), actions, calls)
                     if key not in tree:
-                        actions, calls = self._actions(state, current)
                         tree[key] = (_Bandit(actions, self.exploration), _Bandit(calls, self.exploration))
                         rollout = True  # expand one node per trajectory
                     row, col = tree[key]
@@ -174,13 +202,13 @@ class MCTSCoach:
                             total / self.simulations, self.simulations, len(tree))
 
     def _choice(self, context, state, stage, side, rng):
-        key = (context, state, stage)
-        if side == "offense" or self._last is None or self._last[0] != key:
+        if (side == "offense" or self._last is None or self._last[0] != context
+                or self._last[1] is not state or self._last[2] != stage or self._last[3] is not rng):
             # Search consumes a separate stream so its budget does not consume
             # the simulator's subsequent random draws one rollout at a time.
             result = self.search(context, state, np.random.default_rng(rng.integers(1 << 63)), stage=stage)
-            self._last = key, result
-        result = self._last[1]
+            self._last = context, state, stage, rng, result
+        result = self._last[4]
         if side == "defense":
             self._last = None
         actions, p = ((result.offense_actions, result.offense) if side == "offense"

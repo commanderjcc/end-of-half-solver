@@ -71,9 +71,71 @@ def test_sides_share_one_search_but_repeated_games_do_not(coach, monkeypatch):
     monkeypatch.setattr(coach, "search", search)
     rng = np.random.default_rng(3)
     for _ in range(2):
-        coach.snap(HalfContext(4), state(), "offense", rng)
-        coach.snap(HalfContext(4), state(), "defense", rng)
+        start = state()
+        coach.snap(HalfContext(4), start, "offense", rng)
+        coach.snap(HalfContext(4), start, "defense", rng)
     assert len(calls) == 2
+
+
+@pytest.mark.parametrize("same_state", [False, True])
+def test_offense_only_game_does_not_supply_next_games_defense_search(coach, monkeypatch, same_state):
+    calls = []
+
+    def search(*args, **kwargs):
+        calls.append(1)
+        return SearchResult(("kneel",), ("balanced_zone",), np.ones(1), np.ones(1), 0.5, 1, 1)
+
+    monkeypatch.setattr(coach, "search", search)
+    start, rng = state(), np.random.default_rng(3)
+    coach.snap(HalfContext(4), start, "offense", rng)
+    coach.snap(HalfContext(4), start if same_state else replace(start), "defense",
+               np.random.default_rng(3) if same_state else rng)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("yardlines", [(47.4, 47), (29.6, 30)])
+def test_pooled_states_preserve_action_availability(coach, monkeypatch, yardlines):
+    small = MCTSCoach(coach.planner, coach.kernel, simulations=256, max_depth=2)
+    starts = []
+
+    def advance(current, stage, offense, defense, rng):
+        if current.seconds_remaining == 10:
+            y = yardlines[len(starts) % 2]
+            starts.append(y)
+            return replace(current, seconds_remaining=9, yardline_100=y), "play"
+        assert offense in small._actions(current, stage)[0]
+        return replace(current, seconds_remaining=0, phase="period_end"), "play"
+
+    monkeypatch.setattr(small, "_advance", advance)
+    small.search(HalfContext(4), replace(state(), seconds_remaining=10), np.random.default_rng(0))
+
+
+def test_cutoff_values_an_untimed_try_exactly(coach, monkeypatch):
+    # A TD at 0:00 leaves A down one: XP ties; a successful two-point try wins.
+    pending = replace(state(), offense_score=6, defense_score=7, phase="try", seconds_remaining=0)
+    probabilities = {"extra_point": 0.9, "two_point": 0.6}
+    monkeypatch.setattr(coach.planner.models, "try_probabilities", probabilities)
+    assert coach._value(HalfContext(4), pending, "A") == pytest.approx(0.6)
+    assert coach._value(HalfContext(4), pending, "B") == pytest.approx(0.4)
+    small = MCTSCoach(coach.planner, coach.kernel, simulations=1, max_depth=1)
+    monkeypatch.setattr(small, "_advance", lambda *args: (pending, "play"))
+    result = small.search(HalfContext(4), state(), np.random.default_rng(0))
+    assert result.value == pytest.approx(0.6)
+
+
+def test_kickoff_cutoff_evaluates_the_next_possession(coach, monkeypatch):
+    # Forbid feeding the kicking team's kickoff state to the scrimmage leaf.
+    def snap_leaf(margin, quarter, seconds, yardline, down, togo, *args):
+        assert np.asarray(quarter).min() == 3 or np.asarray(yardline).min() != 65
+        assert np.asarray(down).max() == 1
+        return np.full(np.broadcast_shapes(np.shape(seconds), np.shape(yardline)), 0.25)
+
+    planner = Planner(coach.planner.params, coach.planner.models, snap_leaf, horizon=12)
+    small = MCTSCoach(planner, coach.kernel, simulations=1)
+    monkeypatch.setattr(planner, "game", lambda *args: pytest.fail("cutoffs must not build possession games"))
+    pending = replace(state(), phase="kickoff", seconds_remaining=12, yardline_100=65, down=4)
+    value = small._value(HalfContext(4), pending, "A")
+    assert 0 <= value <= 1
 
 
 def test_clock_timeout_priority_and_team_utility(coach):
@@ -100,7 +162,8 @@ def test_search_continues_across_turnover(coach):
 
 
 @pytest.mark.parametrize("quarter", [2, 4])
-def test_mcts_coach_completes_half(coach, quarter):
+def test_mcts_coach_completes_half(coach, quarter, monkeypatch):
+    monkeypatch.setattr(coach.planner, "game", lambda *args: pytest.fail("MCTS must not build possession games"))
     small = MCTSCoach(coach.planner, coach.kernel, simulations=16)
     start = replace(state(), quarter=quarter, seconds_remaining=8)
     context = HalfContext(quarter, "B" if quarter == 2 else None)

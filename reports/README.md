@@ -120,7 +120,7 @@ The empirical coach never spikes, goes for two or kicks onside: its policies hav
 - In Q2, maximizing EPA is almost the same as maximizing win probability. The EPA possession solver matches the win-probability solver against Empirical (0.538 vs 0.540), and one-snap EPA ties Lindsey (0.496).
 - In Q4, it is not. The EPA coaches score more points but win less: 0.524 against Empirical, compared with 0.566 for the win-probability solver. Head to head, Lindsey beats one-snap EPA on win probability (0.533) while losing 1.24 points per half. The win-probability coach trades points for clock.
 - The gap is what EPA cannot see. Per Q4 team-half, the EPA possession solver kneels 0.06 times (the win-probability solver kneels 0.71). It drains the clock 0.16 times (0.48) and calls 0.78 timeouts (0.67). It goes for two 0.29 times (0.09): two-point tries are worth 2 × 47.9% = 0.96 expected points against 0.95 for the extra point, a tie it breaks regardless of the score. Like the win-probability solvers, it throws far more screens and deep balls than real coaches.
-- The cost lands mostly on leaders. From Q4 leads, the EPA possession solver's team wins 95.6%, the same as real coaches (96.0%). The win-probability solver ends those halves by kneeling. From Q4 deficits it wins 25.6%, against 19.8% for real coaches in the same seat. When behind, more expected points is close to more win probability.
+- The cost lands mostly on leaders. Take the team that starts the scenario with the ball in Q4, counting a tie as half a win. When it leads, the EPA possession solver scores 95.6%, the same as real coaches (96.0%). The win-probability solver ends those halves by kneeling. When it trails, the EPA solver scores 25.6%, against 19.8% for real coaches. Outright wins are 23.0% against 17.1%. When behind, more expected points is close to more win probability.
 
 Points per half are paired differences over the same scenarios and seeds. Their intervals are 95% bootstrap intervals over scenarios, like the scores. The behaviour counts pool every game a coach played in either tournament (`tournament-epa/games.jsonl` and `tournament/games.jsonl`).
 
@@ -158,7 +158,7 @@ OMP_NUM_THREADS=1 uv run python scripts/tournament.py --no-prevent --pairs "poss
 OMP_NUM_THREADS=1 uv run --with matplotlib python scripts/strategy_maps.py
 uv run python scripts/fit_expected_points.py                    # EP model + expected_points.json (~5 s)
 OMP_NUM_THREADS=1 uv run python scripts/tournament.py --pairs "epa|empirical,epa-possession|empirical,lindsey|epa" \
-    --reps 4 --workers 24 --output reports/tournament-epa         # 38 min on 24 ORC CPUs
+    --scenarios 100 --reps 4 --workers 24 --output reports/tournament-epa         # 38 min on 24 ORC CPUs
 ```
 
 Solved tables are cached as half-precision snap values under `data/game/tables/<fingerprint>/` (about 30 MB each; Git-ignored). The fingerprint covers the kernel parameters, the leaf, the planning code and the models' context. On this VM, scikit-learn's histogram trees must run with one OpenMP thread (`value.py` pins it), or they run about 100 times slower.

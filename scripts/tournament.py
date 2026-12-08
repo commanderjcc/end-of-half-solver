@@ -79,7 +79,7 @@ def _init(args: dict) -> None:
     policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], tuple(range(2021, args["season"])))
     coaches = {"empirical": EmpiricalCoach(policy, EmpiricalClockPolicy(models.clock)),
                "lindsey": SolverCoach(planner, "lindsey"), "possession": SolverCoach(planner, "possession")}
-    if args["ep"].exists():
+    if args["epa"]:
         epa_planner = Planner(kernel.params, models, EPALeaf(ExpectedPoints.load(args["ep"])), horizon=120,
                               cache_dir=args["cache_dir"], leaf_path=args["ep"], defense_calls=calls, keep=2,
                               margin_cap=EPA_MARGIN_CAP, game_class=EPAGame,
@@ -181,12 +181,15 @@ def main() -> None:
                                   "seat": seat, "rep": rep, "seed": seed, "a": a, "b": b})
     # Group work by planning key so each worker's table cache is reused.
     tasks.sort(key=lambda t: (t["scenario"]["qtr"], t["scenario"]["margin"], t["pair"], t["scenario_id"]))
+    kinds = {name for pair in args.pairs.split(",") for name in pair.split("|")} - {"empirical"}
+    epa = any(k.startswith("epa") for k in kinds)
+    if epa and not args.ep.exists():
+        parser.error(f"{args.ep} is missing; fit it with scripts/fit_expected_points.py")
     init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "ep", "cache_dir", "dataset", "raw_root",
-                                          "season", "no_prevent")}
+                                          "season", "no_prevent")} | {"epa": epa}
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []
-    kinds = {name for pair in args.pairs.split(",") for name in pair.split("|")} - {"empirical"}
     with mp.get_context("fork").Pool(args.workers, initializer=_init, initargs=(init,)) as workers:
         # Solve every planning key once, spread across workers, before any game needs it.
         caps = {k: EPA_MARGIN_CAP if k.startswith("epa") else Planner.MARGIN_CAP for k in kinds}

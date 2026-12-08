@@ -2,7 +2,7 @@
 
 What do optimal head-coaching decisions look like at the end of Q2 and Q4? This repository treats the end of an NFL half as a zero-sum stochastic game between two coaches and solves it approximately, following Melville et al.'s *Extensive Investigation of Strategies in Baseball* (BYU, SSAC 2025).
 
-The game runs on the transition simulator from [football-mdp](https://github.com/commanderjcc/football-mdp), installed as the `football-transition` package at the commit pinned in `pyproject.toml`. This repository holds only the solver, the AI coaches, the tournament and the report.
+The game runs on the transition simulator from [football-mdp](https://github.com/commanderjcc/football-mdp), installed as the `football-transition` package at the commit pinned in `pyproject.toml`. This repository holds the solver, the AI coaches, the tournament, the report and the literature review.
 
 ## Layout
 
@@ -16,6 +16,12 @@ The game runs on the transition simulator from [football-mdp](https://github.com
 | `src/end_of_half/play.py` | Plays a half in the simulator |
 | `scripts/` | Fit the leaf, run the tournament, draw the strategy maps |
 | `reports/README.md` | Results, strategy maps and caveats |
+
+## Literature
+
+The [football modeling literature review](docs/literature-review.md) compares
+football-mdp's transition models with research on yardage, penalties, special
+teams, valuation, and tracking.
 
 ## Setup
 

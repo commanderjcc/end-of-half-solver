@@ -5,7 +5,13 @@ two minutes or less left in Q2 or Q4 of a regular-season game. Every
 pairing plays each scenario from both seats. With the same seed for both
 seats, coach X's score is half of [U_A(X as A) + 1 - U_A(Y as A)], where
 U_A is team A's win probability at the end of the half. A score above ½
-means X outperformed Y from identical situations.
+means X outperformed Y from identical situations. ``x_points`` is the same
+comparison in net points scored over the rest of the half:
+½[Δ_A(X as A) - Δ_A(Y as A)], where Δ_A is the change in team A's margin.
+
+Coaches: empirical, lindsey, possession, and the expected-points coaches epa
+and epa-possession (``end_of_half.epa``; fit their model with
+``scripts/fit_expected_points.py``).
 
 uv run python scripts/tournament.py --season 2024 --scenarios 150 --reps 4 --workers 6
 """
@@ -26,7 +32,9 @@ from football_transition.transition import Models
 from football_transition.transition.clock import EmpiricalClockPolicy
 from football_transition.transition.empirical_policy import EmpiricalPolicy
 
-from end_of_half.coaches import EmpiricalCoach, Planner, SolverCoach
+from end_of_half.coaches import PLANNING_SOURCES, EmpiricalCoach, Planner, SolverCoach
+from end_of_half.epa import DEFAULT_PATH as EP_PATH
+from end_of_half.epa import EPA_MARGIN_CAP, EPAGame, EPALeaf, ExpectedPoints
 from end_of_half.play import HalfContext, play_half
 from end_of_half.value import DEFAULT_PATH, WinProbability, receives_second_half
 
@@ -71,20 +79,28 @@ def _init(args: dict) -> None:
     policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], tuple(range(2021, args["season"])))
     coaches = {"empirical": EmpiricalCoach(policy, EmpiricalClockPolicy(models.clock)),
                "lindsey": SolverCoach(planner, "lindsey"), "possession": SolverCoach(planner, "possession")}
+    if args["ep"].exists():
+        epa_planner = Planner(kernel.params, models, EPALeaf(ExpectedPoints.load(args["ep"])), horizon=120,
+                              cache_dir=args["cache_dir"], leaf_path=args["ep"], defense_calls=calls, keep=2,
+                              margin_cap=EPA_MARGIN_CAP, game_class=EPAGame,
+                              sources=(*PLANNING_SOURCES, "epa.py"), disk_dtype=np.float32)
+        coaches["epa"] = SolverCoach(epa_planner, "lindsey", "epa")
+        coaches["epa-possession"] = SolverCoach(epa_planner, "possession", "epa-possession")
     _W.update(kernel=kernel, models=models, planner=planner, coaches=coaches)
 
 
 def _solve(key: tuple) -> tuple:
     started = time.time()
-    _W["planner"].tables(*key)
+    coach = _W["coaches"][key[0]]
+    coach.planner.tables(coach.kind, *key[1:])
     return key, time.time() - started
 
 
-def planning_keys(kinds: set[str], margin_cap: dict[int, int]) -> list[tuple]:
-    """Every (kind, quarter, margin, receives) a solver coach can query; margins beyond the cap are clamped."""
-    keys = [(k, 4, m, False) for m in range(-margin_cap[4], margin_cap[4] + 1) for k in sorted(kinds)]
-    keys += [(k, 2, m, r) for m in range(-margin_cap[2], margin_cap[2] + 1) for r in (False, True)
-             for k in sorted(kinds)]
+def planning_keys(caps: dict[str, dict[int, int]]) -> list[tuple]:
+    """Every (coach, quarter, margin, receives) a solver coach can query; margins beyond its cap are clamped."""
+    keys = [(k, 4, m, False) for k, cap in sorted(caps.items()) for m in range(-cap[4], cap[4] + 1)]
+    keys += [(k, 2, m, r) for k, cap in sorted(caps.items()) for m in range(-cap[2], cap[2] + 1)
+             for r in (False, True)]
     return sorted(keys, key=lambda key: (abs(key[2]), key))
 
 
@@ -118,11 +134,15 @@ def summarize(records: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> list[
         first = group[group.seat == 0].set_index(["scenario_id", "rep"]).utility_a
         second = group[group.seat == 1].set_index(["scenario_id", "rep"]).utility_a
         score = (0.5 * (first + 1 - second.reindex(first.index))).groupby(level=0).mean()
-        boot = [score.sample(len(score), replace=True, random_state=int(rng.integers(1 << 31))).mean()
-                for _ in range(n_boot)]
-        lo, hi = np.percentile(boot, [2.5, 97.5])
+        gain = (group.final_margin_a - group.start_margin).to_numpy()
+        gain = pd.Series(np.where(group.seat == 0, gain, -gain), index=[group.scenario_id, group.rep])
+        points = (0.5 * gain.groupby(level=[0, 1]).sum()).groupby(level=0).mean()
+        draws = [rng.choice(score.size, score.size) for _ in range(n_boot)]
+        lo, hi = np.percentile([score.to_numpy()[d].mean() for d in draws], [2.5, 97.5])
+        plo, phi = np.percentile([points.reindex(score.index).to_numpy()[d].mean() for d in draws], [2.5, 97.5])
         out.append({"pair": pair, "x": x, "y": y, "quarter": int(quarter), "scenarios": int(score.size),
                     "games": len(group), "x_score": float(score.mean()), "ci95": [float(lo), float(hi)],
+                    "x_points": float(points.mean()), "points_ci95": [float(plo), float(phi)],
                     "dropped_games": int((~ok).sum())})
     return out
 
@@ -133,6 +153,7 @@ def main() -> None:
     parser.add_argument("--dataset", type=Path, default=Path("data/dataset/scrimmage.parquet"))
     parser.add_argument("--kernel-dir", type=Path, default=Path("data/kernel"))
     parser.add_argument("--leaf", type=Path, default=DEFAULT_PATH)
+    parser.add_argument("--ep", type=Path, default=EP_PATH, help="expected-points model for the EPA coaches")
     parser.add_argument("--cache-dir", type=Path, default=Path("data/game/tables"))
     parser.add_argument("--season", type=int, default=2024)
     parser.add_argument("--scenarios", type=int, default=150, help="per quarter")
@@ -160,15 +181,16 @@ def main() -> None:
                                   "seat": seat, "rep": rep, "seed": seed, "a": a, "b": b})
     # Group work by planning key so each worker's table cache is reused.
     tasks.sort(key=lambda t: (t["scenario"]["qtr"], t["scenario"]["margin"], t["pair"], t["scenario_id"]))
-    init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "cache_dir", "dataset", "raw_root", "season",
-                                          "no_prevent")}
+    init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "ep", "cache_dir", "dataset", "raw_root",
+                                          "season", "no_prevent")}
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []
     kinds = {name for pair in args.pairs.split(",") for name in pair.split("|")} - {"empirical"}
     with mp.get_context("fork").Pool(args.workers, initializer=_init, initargs=(init,)) as workers:
         # Solve every planning key once, spread across workers, before any game needs it.
-        keys = planning_keys(kinds, Planner.MARGIN_CAP)
+        caps = {k: EPA_MARGIN_CAP if k.startswith("epa") else Planner.MARGIN_CAP for k in kinds}
+        keys = planning_keys(caps)
         for i, (key, seconds) in enumerate(workers.imap_unordered(_solve, keys), 1):
             print(f"solved {i}/{len(keys)} {key} in {seconds:.0f}s", flush=True)
         for i, record in enumerate(workers.imap(_play, tasks, chunksize=8), 1):
@@ -184,8 +206,9 @@ def main() -> None:
                "status": frame.status.value_counts().to_dict(), "results": summarize(frame)}
     (args.output / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     for r in summary["results"]:
-        print(f"Q{r['quarter']} {r['x']:>10} vs {r['y']:<10} score {r['x_score']:.3f} "
-              f"[{r['ci95'][0]:.3f}, {r['ci95'][1]:.3f}] n={r['scenarios']}")
+        print(f"Q{r['quarter']} {r['x']:>14} vs {r['y']:<14} score {r['x_score']:.3f} "
+              f"[{r['ci95'][0]:.3f}, {r['ci95'][1]:.3f}] points {r['x_points']:+.2f} "
+              f"[{r['points_ci95'][0]:+.2f}, {r['points_ci95'][1]:+.2f}] n={r['scenarios']}")
 
 
 if __name__ == "__main__":

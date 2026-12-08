@@ -7,6 +7,8 @@
 - ``SolverCoach("lindsey")``: one-snap lookahead with the leaf as the frontier.
 - ``SolverCoach("possession")``: exact backward induction over the current
   possession (the pseudo-full-game analogue).
+- ``epa`` and ``epa-possession``: the same two solvers planning with expected points
+  instead of win probability (``epa.py``), so each maximizes EPA.
 
 Solver coaches play mixed equilibrium strategies; they do not model or exploit
 the opponent. A ``Planner`` holds the planning laws and caches solved tables
@@ -87,15 +89,18 @@ class EmpiricalCoach:
         return "kickoff"
 
 
+PLANNING_SOURCES = ("laws.py", "possession.py", "value.py", "matrix.py")
+
+
 def fingerprint(params: KernelParameters, models: Models, leaf_path: Path | None, horizon: int,
-                defense_calls: tuple[str, ...]) -> str:
+                defense_calls: tuple[str, ...], sources: tuple[str, ...] = PLANNING_SOURCES) -> str:
     h = hashlib.sha256()
     for array in (params.mech, params.gain, params.sack, params.oob, params.time_mu, params.time_sigma,
                   params.turnover, params.turnover_td):
         h.update(np.ascontiguousarray(array, dtype=np.float64).tobytes())
     if leaf_path is not None:
         h.update(Path(leaf_path).read_bytes())
-    for name in ("laws.py", "possession.py", "value.py", "matrix.py"):
+    for name in sources:
         h.update(files(__package__).joinpath(name).read_bytes())
     h.update(repr((str(models.game_date), models.kickoff_rules, models.try_probabilities, horizon,
                    defense_calls)).encode())
@@ -103,19 +108,26 @@ def fingerprint(params: KernelParameters, models: Models, leaf_path: Path | None
 
 
 class Planner:
-    """Planning laws, possession games and solved tables, cached by key."""
+    """Planning laws, possession games and solved tables, cached by key.
+
+    ``game_class`` and ``sources`` let a planner use other possession values (``epa.EPAGame``); the
+    sources are the package modules whose code the cached tables depend on.
+    """
 
     MARGIN_CAP: ClassVar[dict[int, int]] = {2: 14, 4: 16}  # larger margins are planned at the cap
 
     def __init__(self, params: KernelParameters, models: Models, leaf: Leaf, *, horizon: int = 120,
                  defense_calls: tuple[str, ...] = DEFENSE, cache_dir: Path | None = None,
-                 leaf_path: Path | None = None, keep: int = 4, margin_cap: dict[int, int] | None = None):
+                 leaf_path: Path | None = None, keep: int = 4, margin_cap: dict[int, int] | None = None,
+                 game_class: type[PossessionGame] = PossessionGame, sources: tuple[str, ...] = PLANNING_SOURCES,
+                 disk_dtype: type = np.float16):
         self.params, self.models, self.leaf = params, models, leaf
         self.horizon, self.calls, self.keep = horizon, tuple(defense_calls), keep
-        self.margin_cap = margin_cap or self.MARGIN_CAP
+        self.margin_cap = self.MARGIN_CAP if margin_cap is None else margin_cap
+        self.game_class, self.disk_dtype = game_class, disk_dtype
         self.cache_dir = None
         if cache_dir is not None:
-            self.cache_dir = Path(cache_dir) / fingerprint(params, models, leaf_path, horizon, self.calls)
+            self.cache_dir = Path(cache_dir) / fingerprint(params, models, leaf_path, horizon, self.calls, sources)
             self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._laws: dict[int, PlanningLaws] = {}
         self._games: OrderedDict[tuple, PossessionGame] = OrderedDict()
@@ -141,8 +153,8 @@ class Planner:
         if key in self._games:
             self._games.move_to_end(key)
         else:
-            self._games[key] = PossessionGame(self.laws(quarter), self.leaf, key[1], key[2],
-                                              defense_calls=self.calls)
+            self._games[key] = self.game_class(self.laws(quarter), self.leaf, key[1], key[2],
+                                               defense_calls=self.calls)
             while len(self._games) > 2 * self.keep + 2:  # each game holds tens of MB of continuation arrays
                 self._games.popitem(last=False)
         return self._games[key]
@@ -159,8 +171,8 @@ class Planner:
         else:
             tables = game.solve() if kind == "possession" else game.lindsey()
             if path is not None:
-                # Half precision on disk: the dead-ball values are rebuilt from the snap values.
-                _atomic_save(path, tables.snap.astype(np.float16))
+                # Half precision on disk by default: the dead-ball values are rebuilt from the snap values.
+                _atomic_save(path, tables.snap.astype(self.disk_dtype))
         self._tables[key] = tables
         while len(self._tables) > self.keep:
             self._tables.popitem(last=False)
@@ -183,10 +195,10 @@ def _atomic_save(path: Path, array: np.ndarray) -> None:
 
 
 class SolverCoach:
-    def __init__(self, planner: Planner, kind: str):
+    def __init__(self, planner: Planner, kind: str, name: str | None = None):
         if kind not in KINDS:
             raise ValueError(f"kind must be one of {KINDS}")
-        self.planner, self.kind, self.name = planner, kind, kind
+        self.planner, self.kind, self.name = planner, kind, name or kind
         self._last: tuple = (None, None)  # both teams query the same snap; solve it once
 
     def _receives(self, context: HalfContext, team: str) -> bool:

@@ -1,0 +1,32 @@
+[project]
+name = "end-of-half"
+version = "0.1.0"
+description = "Game-theoretic end-of-half NFL coaching solver built on football-mdp"
+requires-python = ">=3.12"
+dependencies = [
+    "football-transition",
+    "joblib>=1.6.0",
+    "numpy>=2.5.5",
+    "pandas>=3.1.1",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "threadpoolctl>=3.8.0",
+]
+
+[tool.uv.sources]
+# The transition simulator. Bump the pinned commit deliberately: the solver's table
+# cache fingerprints the kernel and models, not the dependency's source.
+football-transition = { git = "https://github.com/commanderjcc/football-mdp", rev = "da752424cc55dcee718246718b50a4395130b5f0" }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/end_of_half"]
+
+[dependency-groups]
+dev = ["pytest>=9.0", "ruff>=0.14"]
+
+[tool.ruff]
+line-length = 110

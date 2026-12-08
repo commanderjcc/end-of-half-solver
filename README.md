@@ -13,6 +13,7 @@ The game runs on the transition simulator from [football-mdp](https://github.com
 | `src/end_of_half/possession.py` | Backward induction over one possession (the pseudo-full game) |
 | `src/end_of_half/value.py` | Win-probability leaf that scores possession ends |
 | `src/end_of_half/coaches.py` | Empirical, one-snap (Lindsey) and possession-solver coaches, and the table cache |
+| `src/end_of_half/mcts.py` | Experimental budgeted Monte Carlo tree-search coach in the full simulator |
 | `src/end_of_half/play.py` | Plays a half in the simulator |
 | `scripts/` | Fit the leaf, run the tournament, draw the strategy maps |
 | `reports/README.md` | Results, strategy maps and caveats |
@@ -40,6 +41,32 @@ ln -s /path/to/football-mdp/data/dataset data/dataset
 ```
 
 `reports/README.md` has the commands that reproduce the results.
+
+## Experimental MCTS coach
+
+To try on-demand search without pre-solving every clock, field position and
+score margin, add `mcts` to a tournament pairing:
+
+```sh
+uv run python scripts/tournament.py --pairs 'mcts|empirical' \
+  --mcts-simulations 512 --mcts-depth 80 --scenarios 5 --reps 2 --workers 2
+```
+
+Each decision gets a fresh tree with the requested number of trajectories.
+Search samples the full simulator, including penalties, clock decisions,
+tries, kicks and the opponent's possessions. Independent Exp3 bandits learn
+mixed offense and defense strategies; neither sees the other's sampled call.
+Clock choices preserve offensive timeout priority. Nearby outcomes share
+whole-second/yard tree keys; simulated states retain their original precision.
+
+New nodes use a simple rollout policy through the rest of the half. The depth
+limit counts plays, clock advances and special-team transitions; cutoffs use
+the win-probability leaf. Q4 terminal values score wins/ties/losses exactly;
+Q2 uses the existing halftime boundary. Search does not use possession tables,
+although the Q2 boundary still initializes existing planning laws. Smaller
+budgets make iteration cheaper but noisier. This is an experimental strategy,
+with no equilibrium guarantee or measured improvement on fitted-data games yet.
+Existing default tournament pairings and table coaches are unchanged.
 
 ## Updating football-mdp
 

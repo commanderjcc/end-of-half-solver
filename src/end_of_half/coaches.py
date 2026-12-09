@@ -164,7 +164,7 @@ class Planner:
         paths = {k: self.cache_dir / f"half_q{quarter}_c{cap}_m{k[0]}_r{int(k[1])}.npy" for k in keys} \
             if self.cache_dir else None
         if paths is None or not all(p.exists() for p in paths.values()):
-            half = HalfGame(laws, self.leaf, cap, defense_calls=self.calls)
+            half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls)
             tables = half.solve()
             if paths is None:
                 self._halves[quarter] = half
@@ -173,7 +173,7 @@ class Planner:
                 _atomic_save(path, tables[k].snap.astype(np.float16))
             del half, tables
         # Read back from disk so every process plans with the same (half-precision) values.
-        half = HalfGame(laws, self.leaf, cap, defense_calls=self.calls,
+        half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls,
                         snaps={k: np.load(p, mmap_mode="r") for k, p in paths.items()})
         self._halves[quarter] = half
         return half

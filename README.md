@@ -39,6 +39,8 @@ The game runs on the transition simulator from [football-mdp](https://github.com
 The [football modeling literature review](docs/literature-review.md) compares
 football-mdp's transition models with research on yardage, penalties, special
 teams, valuation, and tracking.
+The [game-management supplement](docs/literature/game-management.md) ranks
+prior work on NFL clock management, kicking, play calling and automated coaches.
 
 ## Setup
 

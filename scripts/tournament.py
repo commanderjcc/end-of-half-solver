@@ -8,6 +8,9 @@ U_A is team A's win probability at the end of the half. A score above ½
 means X outperformed Y from identical situations.
 
 uv run python scripts/tournament.py --season 2024 --scenarios 150 --reps 4 --workers 6
+
+``--quick`` trades accuracy for iteration speed: 40 scenarios per quarter, 2 reps, yards to go
+planned up to 10 instead of 20, and output to reports/tournament-quick. Explicit flags override it.
 """
 from __future__ import annotations
 
@@ -30,9 +33,14 @@ from end_of_half.coaches import EmpiricalCoach, Planner, SolverCoach
 from end_of_half.play import HalfContext, play_half
 from end_of_half.value import DEFAULT_PATH, WinProbability, receives_second_half
 
+QUICK = {"scenarios": 40, "reps": 2, "max_to_go": 10, "output": Path("reports/tournament-quick")}
+FULL = {"scenarios": 150, "reps": 4, "max_to_go": 20, "output": Path("reports/tournament")}
 PAIRS = (("possession", "empirical"), ("lindsey", "empirical"), ("possession", "lindsey"))
 SNAPS = ("run", "pass", "punt", "field_goal", "qb_kneel", "qb_spike", "no_play")
 MARGIN_LIMIT = {2: 14, 4: 16}
+# Tables each worker keeps in memory (~120 MB each at max_to_go 20). A game needs one per
+# solver kind and offense margin; with 2, workers rebuilt tables and games at most snaps.
+KEEP_TABLES = 8
 _W: dict = {}
 
 
@@ -67,7 +75,7 @@ def _init(args: dict) -> None:
     leaf = WinProbability.load(args["leaf"])
     calls = tuple(c for c in DEFENSE if not (args["no_prevent"] and c == "prevent"))
     planner = Planner(kernel.params, models, leaf, horizon=120, cache_dir=args["cache_dir"], leaf_path=args["leaf"],
-                      defense_calls=calls, keep=2)
+                      defense_calls=calls, keep=KEEP_TABLES, max_to_go=args["max_to_go"])
     policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], tuple(range(2021, args["season"])))
     coaches = {"empirical": EmpiricalCoach(policy, EmpiricalClockPolicy(models.clock)),
                **{kind: SolverCoach(planner, kind) for kind in ("lindsey", "possession", "half")}}
@@ -139,14 +147,19 @@ def main() -> None:
     parser.add_argument("--leaf", type=Path, default=DEFAULT_PATH)
     parser.add_argument("--cache-dir", type=Path, default=Path("data/game/tables"))
     parser.add_argument("--season", type=int, default=2024)
-    parser.add_argument("--scenarios", type=int, default=150, help="per quarter")
-    parser.add_argument("--reps", type=int, default=4)
+    parser.add_argument("--scenarios", type=int, help="per quarter (default 150, quick 40)")
+    parser.add_argument("--reps", type=int, help="default 4, quick 2")
+    parser.add_argument("--max-to-go", type=int, help="largest yards to go the solvers plan for (default 20, quick 10)")
+    parser.add_argument("--quick", action="store_true", help="fewer games and a coarser plan, for fast iteration")
     parser.add_argument("--pairs", default=",".join(f"{x}|{y}" for x, y in PAIRS))
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--seed", type=int, default=2026)
     parser.add_argument("--no-prevent", action="store_true", help="solver coaches never call or plan for Prevent")
-    parser.add_argument("--output", type=Path, default=Path("reports/tournament"))
+    parser.add_argument("--output", type=Path, help="default reports/tournament, quick reports/tournament-quick")
     args = parser.parse_args()
+    for name, value in (QUICK if args.quick else FULL).items():
+        if getattr(args, name) is None:
+            setattr(args, name, value)
 
     pool = scenarios(args.raw_root, args.season)
     rng = np.random.default_rng(args.seed)
@@ -165,7 +178,7 @@ def main() -> None:
     # Group work by planning key so each worker's table cache is reused.
     tasks.sort(key=lambda t: (t["scenario"]["qtr"], t["scenario"]["margin"], t["pair"], t["scenario_id"]))
     init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "cache_dir", "dataset", "raw_root", "season",
-                                          "no_prevent")}
+                                          "no_prevent", "max_to_go")}
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []
@@ -175,7 +188,10 @@ def main() -> None:
         keys = planning_keys(kinds, Planner.MARGIN_CAP)
         for i, (key, seconds) in enumerate(workers.imap_unordered(_solve, keys), 1):
             print(f"solved {i}/{len(keys)} {key} in {seconds:.0f}s", flush=True)
-        for i, record in enumerate(workers.imap(_play, tasks, chunksize=8), 1):
+        # Contiguous blocks (about four per worker) keep each worker on few margins; small chunks
+        # spread every worker over all margins, and rebuilding games and tables dominated.
+        chunk = max(8, -(-len(tasks) // (4 * args.workers)))
+        for i, record in enumerate(workers.imap(_play, tasks, chunksize=chunk), 1):
             records.append(record)
             if i % 200 == 0:
                 print(f"{i}/{len(tasks)} games, {time.time() - started:.0f}s", flush=True)
@@ -183,6 +199,7 @@ def main() -> None:
     frame.to_json(args.output / "games.jsonl", orient="records", lines=True)
     chosen.to_csv(args.output / "scenarios.csv", index=False)
     summary = {"season": args.season, "scenarios_per_quarter": args.scenarios, "reps": args.reps,
+               "max_to_go": args.max_to_go, "seconds": round(time.time() - started),
                "solver_defense_calls": "no Prevent" if args.no_prevent else "all four",
                "seed": args.seed, "scenario_pool": {int(q): int(n) for q, n in pool.qtr.value_counts().items()},
                "status": frame.status.value_counts().to_dict(), "results": summarize(frame)}

@@ -1,4 +1,21 @@
-# end-of-half-solver
+<p align="center">
+  <img src="assets/logo.svg" width="120" height="120" alt="end-of-half-solver logo: a two-minute backward-induction stopwatch with twin offense and defense pushers, a 4x4 payoff matrix with a highlighted 2x2 Shapley-Snow kernel and Nash mixture bars, over max_p min_q p^T V_t q">
+</p>
+
+<h1 align="center">end-of-half-solver</h1>
+
+<p align="center">
+  <b>Game-theoretic end-of-half NFL coaching solver</b>
+</p>
+
+<p align="center">
+  <a href="reports/README.md"><b>Results</b></a> ·
+  <a href="docs/literature-review.md">Literature Review</a> ·
+  <a href="#layout">Layout</a> ·
+  <a href="#setup">Setup</a>
+</p>
+
+---
 
 What do optimal head-coaching decisions look like at the end of Q2 and Q4? This repository treats the end of an NFL half as a zero-sum stochastic game between two coaches and solves it approximately, following Melville et al.'s *Extensive Investigation of Strategies in Baseball* (BYU, SSAC 2025).
 
@@ -22,6 +39,8 @@ The game runs on the transition simulator from [football-mdp](https://github.com
 The [football modeling literature review](docs/literature-review.md) compares
 football-mdp's transition models with research on yardage, penalties, special
 teams, valuation, and tracking.
+The [game-management supplement](docs/literature/game-management.md) ranks
+prior work on NFL clock management, kicking, play calling and automated coaches.
 
 ## Setup
 
@@ -40,6 +59,26 @@ ln -s /path/to/football-mdp/data/dataset data/dataset
 ```
 
 `reports/README.md` has the commands that reproduce the results.
+
+## Faster iteration
+
+A tournament spends its time solving the 182 tables (each change to the planning code invalidates them) and then playing the games. For quick turnarounds, run on a whole ORC node with the quick preset:
+
+```sh
+sbatch scripts/tournament.sbatch --quick                       # 40 scenarios per quarter, 2 reps, yards to go planned up to 10
+sbatch scripts/tournament.sbatch --quick --pairs "possession|empirical"  # skips the Lindsey tables and two thirds of the games
+```
+
+Measured on ORC (24 CPUs unless noted), with 100 scenarios × 4 reps as the full run:
+
+| Run | Wall time |
+| --- | --- |
+| Full, 6 CPUs, before this change | 1 h 57 min |
+| Full, 6 CPUs | 1 h 37 min (same scores) |
+| `--quick`, cold table cache | 19 min |
+| `--quick`, warm table cache (only non-planning code changed) | 13 min |
+
+Quick scores land within the full run's intervals but are wider (e.g. Q4 possession vs empirical 0.584 [0.541, 0.631] against 0.566 [0.545, 0.588]). Confirm a result with a full run before reporting it.
 
 ## Updating football-mdp
 

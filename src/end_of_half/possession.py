@@ -722,8 +722,16 @@ class PossessionGame:
         return self.from_snap(snap, solved=False)
 
     def from_snap(self, snap: np.ndarray, solved: bool) -> Tables:
-        """Tables from snap values alone (e.g. loaded from disk); dead balls are evaluated when queried."""
-        return Tables(np.asarray(snap, dtype=np.float32), None, None, solved=solved)
+        """Tables from snap values alone (e.g. loaded from disk).
+
+        Dead-ball values are rebuilt once here (about two seconds) rather than at every queried
+        snap, where they dominated the tournament's game time.
+        """
+        snap = np.asarray(snap, dtype=np.float32)
+        dead = np.empty_like(snap)
+        for t in range(snap.shape[0]):
+            dead[t] = self._dead_value(snap, t)
+        return Tables(snap, dead, None, solved=solved)
 
     # ------------------------------------------------------------ decisions
 

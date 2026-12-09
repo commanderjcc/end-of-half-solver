@@ -91,7 +91,7 @@ class EmpiricalCoach:
 
 
 def fingerprint(params: KernelParameters, models: Models, leaf_path: Path | None, horizon: int,
-                defense_calls: tuple[str, ...]) -> str:
+                defense_calls: tuple[str, ...], max_to_go: int = 20) -> str:
     h = hashlib.sha256()
     for array in (params.mech, params.gain, params.sack, params.oob, params.time_mu, params.time_sigma,
                   params.turnover, params.turnover_td):
@@ -100,8 +100,10 @@ def fingerprint(params: KernelParameters, models: Models, leaf_path: Path | None
         h.update(Path(leaf_path).read_bytes())
     for name in ("laws.py", "possession.py", "value.py", "matrix.py"):
         h.update(files(__package__).joinpath(name).read_bytes())
-    h.update(repr((str(models.game_date), models.kickoff_rules, models.try_probabilities, horizon,
-                   defense_calls)).encode())
+    planning = (str(models.game_date), models.kickoff_rules, models.try_probabilities, horizon, defense_calls)
+    if max_to_go != 20:  # the default keeps existing cache keys
+        planning += (max_to_go,)
+    h.update(repr(planning).encode())
     return h.hexdigest()[:16]
 
 
@@ -112,13 +114,15 @@ class Planner:
 
     def __init__(self, params: KernelParameters, models: Models, leaf: Leaf, *, horizon: int = 120,
                  defense_calls: tuple[str, ...] = DEFENSE, cache_dir: Path | None = None,
-                 leaf_path: Path | None = None, keep: int = 4, margin_cap: dict[int, int] | None = None):
+                 leaf_path: Path | None = None, keep: int = 4, margin_cap: dict[int, int] | None = None,
+                 max_to_go: int = 20):
         self.params, self.models, self.leaf = params, models, leaf
+        self.max_to_go = max_to_go
         self.horizon, self.calls, self.keep = horizon, tuple(defense_calls), keep
         self.margin_cap = margin_cap or self.MARGIN_CAP
         self.cache_dir = None
         if cache_dir is not None:
-            self.cache_dir = Path(cache_dir) / fingerprint(params, models, leaf_path, horizon, self.calls)
+            self.cache_dir = Path(cache_dir) / fingerprint(params, models, leaf_path, horizon, self.calls, max_to_go)
             self.cache_dir.mkdir(parents=True, exist_ok=True)
         self._laws: dict[int, PlanningLaws] = {}
         self._games: OrderedDict[tuple, PossessionGame] = OrderedDict()
@@ -146,7 +150,7 @@ class Planner:
             self._games.move_to_end(key)
         else:
             self._games[key] = PossessionGame(self.laws(quarter), self.leaf, key[1], key[2],
-                                              defense_calls=self.calls)
+                                              max_to_go=self.max_to_go, defense_calls=self.calls)
             while len(self._games) > 2 * self.keep + 2:  # each game holds tens of MB of continuation arrays
                 self._games.popitem(last=False)
         return self._games[key]

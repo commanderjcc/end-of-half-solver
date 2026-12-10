@@ -69,7 +69,9 @@ and `possession` in Q4. `half_exploit` has the highest mean against empirical,
 but ties `half` in Q2 (0.501 [0.493, 0.509]) and loses in Q4
 (0.471 [0.450, 0.491]). These results are conditional on the fitted simulator and leaf.
 
-An RL coach (approximate policy iteration on top of half, separate evaluation) tied half; not included in this table.
+The [separate RL evaluation](rl/README.md) used different game seed assignments
+and quick planning tables (max-to-go 10). One step of approximate policy
+iteration tied `half` head to head.
 
 ![Final tournament score intervals](tournament-final/forest.png)
 

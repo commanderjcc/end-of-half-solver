@@ -49,6 +49,7 @@ from end_of_half.epa import DEFAULT_PATH as EP_PATH
 from end_of_half.epa import EPA_MARGIN_CAP, EPAGame, EPALeaf, ExpectedPoints
 from end_of_half.mcts import EPAMCTSCoach, MCTSCoach
 from end_of_half.play import HalfContext, play_half
+from end_of_half.rl import QModel, RLCoach
 from end_of_half.value import DEFAULT_PATH, WinProbability, receives_second_half
 
 QUICK = {"scenarios": 40, "reps": 2, "max_to_go": 10, "output": Path("reports/tournament-quick")}
@@ -62,7 +63,7 @@ KEEP_TABLES = 8
 # Opt-in variants of the half solver: coach -> planners whose half tables it reads. Its defense and
 # kickoffs use the first, its offense and tries the last. Planners: "base" (the --no-prevent setting),
 # "no_prevent" (never plans for Prevent), "shrunk" (Prevent's laws shrunk toward the other calls).
-HALF_PLANNERS = {"half": ("base",), "half_exploit": ("base",), "half_no_prevent": ("no_prevent",),
+HALF_PLANNERS = {"half": ("base",), "half_exploit": ("base",), "rl": ("base",), "half_no_prevent": ("no_prevent",),
                  "half_shrunk": ("shrunk",), "half_robust": ("base", "no_prevent")}
 VARIANTS = {"half_no_prevent", "half_shrunk", "half_robust"}
 SOLVERS = set(KINDS) | {"epa", "epa-possession"} | HALF_PLANNERS.keys()  # coaches that read pre-solved tables
@@ -131,6 +132,8 @@ def _init(args: dict) -> None:
         coaches["epa-possession"] = SolverCoach(epa_planner, "possession", "epa-possession")
         coaches["mcts-epa"] = EPAMCTSCoach(epa_planner, kernel, simulations=args["mcts_simulations"],
                                            max_depth=args["mcts_depth"])
+    if args.get("rl_model"):
+        coaches["rl"] = RLCoach(coaches["half"], QModel.load(args["rl_model"], args.get("rl_margin")))
     _W.update(kernel=kernel, models=models, planner=planner, planners=planners, coaches=coaches)
 
 
@@ -168,6 +171,8 @@ def _play(task: dict) -> dict:
     planner: Planner = w["planner"]
     receives_a = context.quarter == 2 and context.second_half_receiver == a
     started = time.time()
+    rl = next((c for c in (coach_a, coach_b) if isinstance(c, RLCoach)), None)
+    deviations = rl.deviations if rl else 0
     result = play_half(state, a, {a: coach_a, b: coach_b}, context, kernel=w["kernel"], models=w["models"],
                        rng=np.random.default_rng(task["seed"]),
                        end_value=lambda m: planner.end_value(context.quarter, m, receives_a))
@@ -175,7 +180,7 @@ def _play(task: dict) -> dict:
     return {**{k: task[k] for k in ("scenario_id", "pair", "seat", "rep", "seed", "a", "b")},
             "quarter": int(row.qtr), "start_margin": int(row.margin), "utility_a": result.utility,
             "final_margin_a": result.margin, "plays": result.plays, "status": result.status, "actions": actions,
-            "seconds": time.time() - started}
+            "seconds": time.time() - started, "rl_deviations": (rl.deviations - deviations) if rl else 0}
 
 
 def summarize(records: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> list[dict]:
@@ -230,6 +235,8 @@ def main() -> None:
                         help="seasons whose empirical call mix half_exploit best-responds to (default: the empirical "
                              "coach's)")
     parser.add_argument("--output", type=Path, help="default reports/tournament, quick reports/tournament-quick")
+    parser.add_argument("--rl-model", type=Path, help="Q model from scripts/rl_train.py; adds the `rl` coach")
+    parser.add_argument("--rl-margin", type=float, help="override the model's deviation margin")
     args = parser.parse_args()
     for name, value in (QUICK if args.quick else FULL).items():
         if getattr(args, name) is None:
@@ -274,9 +281,11 @@ def main() -> None:
     epa = any("epa" in k for k in kinds)
     if epa and not args.ep.exists():
         parser.error(f"{args.ep} is missing; fit it with scripts/fit_expected_points.py")
+    if "rl" in kinds and args.rl_model is None:
+        parser.error("the rl coach needs --rl-model (fit it with scripts/rl_train.py)")
     init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "ep", "cache_dir", "dataset", "raw_root", "season",
                                           "no_prevent", "max_to_go", "mcts_simulations", "mcts_depth", "prevent_shrink",
-                                          "empirical_seasons", "exploit_seasons")} | {"epa": epa}
+                                          "empirical_seasons", "exploit_seasons", "rl_model", "rl_margin")} | {"epa": epa}
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []

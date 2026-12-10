@@ -519,10 +519,10 @@ def build() -> Path:
 
     # 17 half
     s = d.slide([code("half"), " holds up head to head"], next(bg), NOTES[17])
-    take(s, [["No tested coach beats ", code("half"), " head to head."]])
+    take(s, [["No tested coach clearly beats ", code("half"), " head to head."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 5.0)
     pic_fit(s, g[7], cx, cy, cw, 3.75)
-    fine(s, cx, cy + 3.8, cw, ["Score vs the fitted NFL policy, 95% CI. Right: vs ", code("half"), ", a tie when the CI covers 0.50. Small: a 0.6-point score loss, no points difference."], size=12)
+    fine(s, cx, cy + 3.8, cw, ["Score vs the fitted NFL policy, 95% CI. Right: vs ", code("half"), ", a tie when the CI covers 0.50. Small: 0.494, a score loss under 0.01, no points difference."], size=12)
     fine(s, cx, cy + 4.08, cw, "Large run: all 433 eligible 2024 starts × 24 reps. Final: 100 × 4 (MCTS 60 × 2). Both: vs empirical large, vs half final.", size=12)
     fine(s, cx, cy + 4.36, cw, ["The edge over the NFL policy held in all 16 posterior kernel draws."], size=12, color=KERNTXT)
 
@@ -540,8 +540,8 @@ def build() -> Path:
 
     # 19 beat half
     s = d.slide(["Trying to beat ", code("half")], next(bg), NOTES[19])
-    take(s, [["Exploiting NFL habits gains a little. No variant beats ", code("half"), " head to head."]])
-    cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 4.6)
+    take(s, [["Exploiting NFL habits gains a little. No variant clearly beats ", code("half"), " head to head."]])
+    cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 4.1)
     pic_fit(s, g[8], cx, cy, cw, 2.45)
     add_text(s, cx + 0.3, cy + 2.55, cw - 0.6, 1.9, [
         [("Exploit: ", {"b": True}), "0.548 vs the NFL policy in Q2, ", code("half"), " 0.543. Ties ", code("half"), " in both quarters."],
@@ -561,7 +561,7 @@ def build() -> Path:
 
     # 21 prevent
     s = d.slide("Prevent is worth little", next(bg), NOTES[21])
-    take(s, [[code("half"), " calls Prevent more than NFL coaches in every kernel draw. It is worth little."]])
+    take(s, "Above NFL usage in every kernel draw, but the share itself is poorly pinned down.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 3.05)
     pic_fit(s, g[11], cx, cy, cw, ch)
     cx, cy, cw, ch = card(s, 0.6, 5.05, 5.9, 1.75, "Mean value to the defense, WP points")
@@ -601,7 +601,7 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 8.3, 1.8, 4.4, 1.55, "Per WP point of regret")
     add_text(s, cx, cy, cw, ch, [[("0.47", {"b": True, "c": KERNTXT}), " [0.32, 0.62] smaller WP change"],
                                  [("2021 to 2025, last 2:00 of Q2 and Q4", {"size": 12, "c": MUTED})]], size=16, space=2)
-    cx, cy, cw, ch = card(s, 8.3, 3.5, 4.4, 1.55, "Mostly 4th-down and clock calls")
+    cx, cy, cw, ch = card(s, 8.3, 3.5, 4.4, 1.55, "Mostly 4th-down decisions")
     add_text(s, cx, cy, cw, ch, ["4th downs: 11% of snaps, half the signal."], size=16)
     cx, cy, cw, ch = card(s, 8.3, 5.2, 4.4, 1.55, "Run vs pass: weak")
     add_text(s, cx, cy, cw, ch, [["explicit labels: ", ("−0.08", {"b": True}), " [−0.23, +0.08]"]], size=16)
@@ -610,9 +610,9 @@ def build() -> Path:
     s = d.slide("Model the late clock", next(bg), NOTES[24])
     cx, cy, cw, ch = card(s, 0.6, 1.3, 12.1, 3.0)
     table(s, cx, cy, cw, [
-        [("+4 to +8 pp", {"b": True, "c": KERNTXT}), [code("half"), " vs a fitted NFL policy in simulation. Holds in 16 posterior kernel draws."]],
-        [("none beats it", {"b": True, "c": MUTED}), ["head to head. Exploit, no Prevent and RL tie at best."]],
-        [("0.47", {"b": True}), ["smaller real WP change per point of regret, mostly from 4th-down and clock calls."]],
+        [("+4 to +8 pp", {"b": True, "c": KERNTXT}), [code("half"), " vs a fitted NFL policy in simulation. The edge holds in all 16 kernel draws."]],
+        [("no clear gain", {"b": True, "c": MUTED}), ["for any tested coach head to head. Exploit, no Prevent and RL tie at best."]],
+        [("0.47", {"b": True}), ["smaller nflverse WP change per point of regret, mostly from 4th-down decisions."]],
     ], [2.4, 9.4], size=17, row_h=0.85, header=False, align=["r", "l"])
     cx, cy, cw, ch = card(s, 0.6, 4.6, 12.1, 1.4, "Next: a clock-aware kernel")
     add_text(s, cx, cy, cw, ch, ["The kernel never sees the clock and misses 2 to 4 pp of incompletions in the last two minutes."], size=17)
@@ -635,65 +635,67 @@ def build() -> Path:
 
 NOTES = {
     1: (
-        "The end of a half as a game between two head coaches. Each one is trying to win, and chance is a "
-        "play-by-play simulator I learned from NFL data. The question: what does solved coaching look like, and how "
-        "much does it gain over what NFL coaches actually do?\n"
+        "The end of a half as a game between two head coaches. Each one is trying to win, and chance is a play-by-"
+        "play simulator I learned from NFL data. The question: what does solved coaching look like, and how much does"
+        " it gain over what NFL coaches actually do?\n"
         "Two coaches call plays at once. A learned simulator rolls the dice. In simulation, solving the whole half "
         "beats a fitted NFL policy by 4 to 8 points of win probability: half vs empirical scores Q2 0.543 [0.540, "
         "0.546] and Q4 0.580 [0.570, 0.591].\n"
-        "Headline: half, the coach no tested coach beats head to head, against a fitted NFL policy on simulated 2024 "
-        "situations. Q2 is scored by modeled win probability at halftime. Q4 is scored 1 for a win, a half for a "
-        "regulation tie. So 0.543 means about 4 points of win probability, 0.580 about 8. These are from the large "
-        "run: all 433 eligible 2024 starts, 240 in Q2 and 193 in Q4, 24 reps, both seats, one seed. Coaches the large "
-        "run did not include, MCTS, EPA one-snap and the Prevent-shrinking variants, keep their final tournament "
-        "numbers: 100 scenarios per quarter, 4 reps, MCTS 60 scenarios and 2 reps.\n"
+        "Headline: half, the coach no tested coach clearly beats head to head, against a fitted NFL policy on "
+        "simulated 2024 situations. Q2 is scored by modeled win probability at halftime. Q4 is scored 1 for a win, a "
+        "half for a regulation tie. So 0.543 means about 4 points of win probability, 0.580 about 8. These are from "
+        "the large run: all 433 eligible 2024 starts, 240 in Q2 and 193 in Q4, 24 reps, both seats, one seed. Coaches"
+        " the large run did not include, MCTS, EPA one-snap and the Prevent-shrinking variants, keep their final "
+        "tournament numbers: 100 scenarios per quarter, 4 reps, MCTS 60 scenarios and 2 reps.\n"
         "The fitted NFL policy (\"empirical\") plays observed call, tempo and timeout frequencies by situation. It "
         "never spikes, goes for two or kicks onside. Everything here is conditional on the fitted simulator."
     ),
     2: (
-        "Credit: Will Melville, Tristan Mott and David Grimsman, with Christopher Archibald on the extensive-form paper "
-        "and Caleb Bradshaw on the matchup paper. The game is stochastic, zero-sum, perfect information, utility 1 if the "
-        "home team wins. Choices alternate: batter, then pitcher, then chance, which is the plate appearance.\n"
+        "Credit: Will Melville, Tristan Mott and David Grimsman, with Christopher Archibald on the extensive-form "
+        "paper and Caleb Bradshaw on the matchup paper. The game is stochastic, zero-sum, perfect information, "
+        "utility 1 if the home team wins. Choices alternate: batter, then pitcher, then chance, which is the plate "
+        "appearance.\n"
         "First paper: the game and the AI managers, with a matchup model at the chance nodes. Second paper: compares "
-        "richer matchup models. In postseason simulations scaled to 162 games, a better matchup model is worth about one "
-        "extra win. That assumes otherwise optimal play and treats the simulator as ground truth. Toy example: pinch "
-        "hitting Sanchez (70% HR) for Thomas (30%) gives 0.7."
+        "richer matchup models. In postseason simulations scaled to 162 games, a better matchup model is worth about "
+        "one extra win. That assumes otherwise optimal play and treats the simulator as ground truth. Toy example: "
+        "pinch hitting Sanchez (70% HR) for Thomas (30%) gives 0.7."
     ),
     3: (
         "The state is everything a coach looks at: the clock second, the margin, yard line, down and distance, both "
         "teams' timeouts, and which half. Payoff in Q4 is a win, a tie worth a half, or a loss. In Q2 it's the win "
         "probability at the second-half kickoff. We start at the first snap with two minutes or less left.\n"
-        "Kneel, spike, field goal and punt are calls the defense can't change. At a dead ball with the clock running, "
-        "the offense decides on a timeout first, then the defense, then tempo."
+        "Kneel, spike, field goal and punt are calls the defense can't change. At a dead ball with the clock running,"
+        " the offense decides on a timeout first, then the defense, then tempo."
     ),
     4: (
-        "This is football-mdp. The kernel is the yardage given two unobserved calls. It sees only the calls and field "
-        "position. Down, distance, score and clock enter through the coaches' choices.\n"
+        "This is football-mdp. The kernel is the yardage given two unobserved calls. It sees only the calls and field"
+        " position. Down, distance, score and clock enter through the coaches' choices.\n"
         "Side models: field goals (logistic in distance), punts (a historical donor law, 8,261 punts), kickoffs "
         "including the 2025 dynamic rules and onside, Beta-Binomial tries, staged penalties, and a tempo-aware clock."
     ),
     5: (
-        "nflverse play-by-play 2021 to 2025. Labels come from FTN charting, Big Data Bowl tracking and Next Gen Stats.\n"
+        "nflverse play-by-play 2021 to 2025. Labels come from FTN charting, Big Data Bowl tracking and Next Gen "
+        "Stats.\n"
         "Offense: a screen imputer, and short vs deep from a first-read depth model, which uses realized timing. "
         "Defense: a three-class imputer from personnel, formation and coverage. Prevent comes from late-half context "
         "plus alignment. I checked 40 selected plays on film: 82% precision, 74% recall."
     ),
     6: (
-        "Each play's result is one of five outcomes: ordinary, incomplete, sack, interception or lost fumble. Then the "
-        "gain, then whether it reaches the goal line. Each snap adds weighted log-likelihoods over all 16 call pairs. "
-        "The weight is the offense soft label times the defense soft label. Empty cells, like most of Prevent, shrink "
-        "toward the main effects. That's regularization, not evidence. The touchdown tail is censored: a play scores "
-        "when its gain reaches the goal line. Fit with NumPyro NUTS, 4 chains of 1,000 draws, no divergences."
+        "Each play's result is one of five outcomes: ordinary, incomplete, sack, interception or lost fumble. Then "
+        "the gain, then whether it reaches the goal line. Each snap adds weighted log-likelihoods over all 16 call "
+        "pairs. The weight is the offense soft label times the defense soft label. Empty cells, like most of Prevent,"
+        " shrink toward the main effects. That's regularization, not evidence. The touchdown tail is censored: a play"
+        " scores when its gain reaches the goal line. Fit with NumPyro NUTS, 4 chains of 1,000 draws, no divergences."
     ),
     7: (
         "34,242 and 33,873 held-out snaps. The offense gain is optimistic, because short vs deep uses realized pass "
-        "depth, a play outcome. The defense gain is small, but that is a statement about the inferred labels, not proof "
-        "that defense calls don't matter. On the right: a simulated test. I plant a known defense effect, refit with "
-        "soft labels, and the soft labels recover only 53 to 76% of it."
+        "depth, a play outcome. The defense gain is small, but that is a statement about the inferred labels, not "
+        "proof that defense calls don't matter. On the right: a simulated test. I plant a known defense effect, refit"
+        " with soft labels, and the soft labels recover only 53 to 76% of it."
     ),
     8: (
-        "Blue and green are the simple components, orange is the kernel. The clock number is over all 2025 running- and "
-        "ready-restart snaps.\n"
+        "Blue and green are the simple components, orange is the kernel. The clock number is over all 2025 running- "
+        "and ready-restart snaps.\n"
         "One known weakness: the kernel never sees the clock. In the last 2:00 it predicts 2 to 4 points too few "
         "incompletions, and in Q2 too few out-of-bounds plays. That's exactly where hurry-up offenses live, so "
         "simulated clocks run a little long. I come back to this at the end."
@@ -704,30 +706,29 @@ NOTES = {
         "the defense can't affect."
     ),
     10: (
-        "Plays, timeouts and runoff all take random time, hence the 1-second grid. The 127k is per football possession "
-        "table. The baseball paper gives no comparable count, so this is about why the clock multiplies states, not a "
-        "size contest. The 121 is clock values, 0:00 through 2:00 on the 1-second grid. There's no overtime in this "
-        "model, so a Q4 tie is worth a half. The original two-coach benchmark solved 182 of these tables, across "
-        "margins and halftime receivers, in about 4 CPU-hours."
+        "Plays, timeouts and runoff all take random time, hence the 1-second grid. The 127k is per football "
+        "possession table. The baseball paper gives no comparable count, so this is about why the clock multiplies "
+        "states, not a size contest. The 121 is clock values, 0:00 through 2:00 on the 1-second grid. There's no "
+        "overtime in this model, so a Q4 tie is worth a half. The original two-coach benchmark solved 182 of these "
+        "tables, across margins and halftime receivers, in about 4 CPU-hours."
     ),
     11: (
         "These are the names on the next slides. WP means win probability, EP means expected points. Every coach "
-        "plays the same simulator, and every table coach solves "
-        "each snap's call matrix exactly.\n"
+        "plays the same simulator, and every table coach solves each snap's call matrix exactly.\n"
         "empirical: the fitted NFL policy. Observed calls, fourth-down choices, tempo and timeouts by situation. No "
         "planning.\n"
         "WP possession: exact backward induction over the current possession, maximizing win probability. When the "
         "possession ends it uses the learned win-probability leaf, with a kneel-out floor.\n"
-        "EPA possession and EPA one-snap: the same solvers with points as the value, margin plus the possessing team's "
-        "expected points. Possession plans to the end of the drive, one-snap scores the next snap. No win-probability "
-        "leaf and no kneel-out floor. EPA possession scores the possession's end by margin plus EP, EPA one-snap "
-        "scores the next snap the same way.\n"
+        "EPA possession and EPA one-snap: the same solvers with points as the value, margin plus the possessing "
+        "team's expected points. Possession plans to the end of the drive, one-snap scores the next snap. No win-"
+        "probability leaf and no kneel-out floor. EPA possession scores the possession's end by margin plus EP, EPA "
+        "one-snap scores the next snap the same way.\n"
         "MCTS, rollouts: tree search in the full simulator at decision time, 512 simulations and depth 80. New nodes "
         "are scored by a simple rollout policy, depth cutoffs by the win-probability leaf. MCTS-EPA: the same search "
         "scored by margin plus expected points, with UCB in place of Exp3.\n"
         "half: solves every margin's possession together, backward in time, and plays the opponent's possession out. "
-        "In Q4 the half plays out to its result. In Q2 the leaf only values the second-half kickoff, so the cutoff is "
-        "halftime win probability.\n"
+        "In Q4 the half plays out to its result. In Q2 the leaf only values the second-half kickoff, so the cutoff is"
+        " halftime win probability.\n"
         "half_exploit: half's tables, but its snap calls best-respond to the fitted NFL call mix.\n"
         "Prevent variants, all built on half: no Prevent (half_no_prevent) plans with three defensive calls for both "
         "sides and never calls Prevent itself, while its opponent, baseline half, keeps all four calls. half_shrunk "
@@ -736,12 +737,12 @@ NOTES = {
         "rl: half plus one round of learned overrides on offensive snap calls."
     ),
     12: (
-        "Approximations: a 1-second clock, yards to go capped at 20, margins capped at plus or minus 16 in Q4 and 14 in "
-        "Q2. Penalties are simulated but not planned."
+        "Approximations: a 1-second clock, yards to go capped at 20, margins capped at plus or minus 16 in Q4 and 14 "
+        "in Q2. Penalties are simulated but not planned."
     ),
     13: (
-        "WP possession solves the whole current possession and scores its end with the win-probability leaf. It's the "
-        "football version of baseball's deeper AI managers. In simulation, against the fitted NFL policy, it scores "
+        "WP possession solves the whole current possession and scores its end with the win-probability leaf. It's the"
+        " football version of baseball's deeper AI managers. In simulation, against the fitted NFL policy, it scores "
         "0.537 in Q2 and 0.576 in Q4, and both intervals sit above 0.50. That is a claim about the fitted policy "
         "inside the fitted simulator, not about real NFL coaches. That row is the large run: all 433 eligible 2024 "
         "starts, 24 reps, both seats.\n"
@@ -750,19 +751,19 @@ NOTES = {
         "both seats. They are conditional on the fitted model: they don't include model uncertainty."
     ),
     14: (
-        "A field goal beats a 1- or 2-point lead, only ties a 3-point lead, and leaves you behind at 4 or more. The leaf "
-        "puts the big jump between +1 and +2. Playing the opponent's possession out, which is what half does, puts it "
-        "at +3 where it belongs.\n"
-        "The leaf itself is fine on average: 2025 holdout log loss 0.504 vs nflverse 0.501, and in the last 2:00, 0.409 "
-        "vs 0.413. The problem is using it as a terminal value inside a solver."
+        "A field goal beats a 1- or 2-point lead, only ties a 3-point lead, and leaves you behind at 4 or more. The "
+        "leaf puts the big jump between +1 and +2. Playing the opponent's possession out, which is what half does, "
+        "puts it at +3 where it belongs.\n"
+        "The leaf itself is fine on average: 2025 holdout log loss 0.504 vs nflverse 0.501, and in the last 2:00, "
+        "0.409 vs 0.413. The problem is using it as a terminal value inside a solver."
     ),
     15: (
         "MCTS searches the full simulator on demand. Random rollouts are noisy. MCTS-EPA changes two things: an "
         "expected-points frontier and UCB instead of Exp3. Both use 512 simulations per decision and depth 80 here. "
-        "MCTS-EPA only got even with the fitted NFL policy and lost both quarters to half. Baseball's rollout MCTS also "
-        "failed to qualify. These rows are the final tournament, but MCTS is slow, so it played the first 60 of the "
-        "same 100 scenarios, 2 reps each, so its intervals are wider. The arrow marks the rollout MCTS vs half Q4 "
-        "interval running below the axis, to 0.344."
+        "MCTS-EPA only got even with the fitted NFL policy and lost both quarters to half. Baseball's rollout MCTS "
+        "also failed to qualify. These rows are the final tournament, but MCTS is slow, so it played the first 60 of "
+        "the same 100 scenarios, 2 reps each, so its intervals are wider. The arrow marks the rollout MCTS vs half Q4"
+        " interval running below the axis, to 0.344."
     ),
     16: (
         "In Q4 the EPA coach almost never kneels or drains the clock with a lead. Same solver, different payoff: "
@@ -780,62 +781,63 @@ NOTES = {
         "MCTS 60 scenarios and 2 reps. EPA possession's head to head with half is from the final tournament.\n"
         "half solves every margin's possession together, backward in time. A possession end hands the opponent its "
         "own solved series. No kneel-out floor needed, and in Q2 the leaf only values the second-half kickoff.\n"
-        "Right side: each coach against half. half_exploit ties half in both quarters, Q2 0.498 [0.496, 0.500] and Q4 "
-        "0.498 [0.493, 0.503]. WP possession loses Q2, 0.489. In Q4 it shows a small but detectable score loss with "
-        "no difference in points: 0.494 [0.490, 0.498], net points -0.01 [-0.05, +0.04]. The rest lose both quarters. "
-        "So no tested coach beats half head to head. That is the claim, not that half is the best coach on every "
-        "measure.\n"
+        "Right side: each coach against half. half_exploit ties half in both quarters, Q2 0.498 [0.496, 0.500] and Q4"
+        " 0.498 [0.493, 0.503]. WP possession loses Q2, 0.489. In Q4 it shows a small but detectable score loss with "
+        "no difference in points: 0.494 [0.490, 0.498], net points -0.01 [-0.05, +0.04]. The rest lose both quarters."
+        " So no tested coach clearly beats half head to head. That is the claim, not that half is the best coach on "
+        "every measure.\n"
         "half_exploit has the highest scores against the fitted NFL policy, 0.548 and 0.582, because it is built to "
-        "exploit exactly that policy. half scores 0.543 and 0.580. Don't rank coaches by tiny differences in the "
-        "vs-empirical column.\n"
+        "exploit exactly that policy. half scores 0.543 and 0.580. Don't rank coaches by tiny differences in the vs-"
+        "empirical column.\n"
         "Kernel uncertainty: across 16 posterior worlds, the fitted policy retained its edge over the fixed fitted "
         "NFL policy. Every per-draw interval is above 0.50. Posterior-averaged score Q2 0.550 [0.543, 0.556], Q4 "
-        "0.584 [0.564, 0.605], on the final tournament's scenarios. We detected no average gain from oracle "
-        "re-planning."
+        "0.584 [0.564, 0.605], on the final tournament's scenarios. We detected no average gain from oracle re-"
+        "planning."
     ),
     18: (
-        "In the tournament scenarios their predicted values differ by 1.3 points on average. The left card is offense "
-        "only, on the tournament's 2024 scenarios. The right card is a different sample: for a targeted run I took 2022 "
-        "to 2025 pools and kept the Q4 scenarios where either side's mix differs, offense or defense. Self-play gap, "
-        "realized minus predicted value, is minus 0.026 plus or minus 0.030 in Q4, consistent with zero. Diluted over "
-        "all Q4 scenarios the edge is about +0.002 in score, far inside a 100-scenario run's plus or minus 0.012. "
-        "That's why the 100-scenario tournament couldn't see it. The large run, all 193 Q4 starts times 24 reps, "
-        "now detects a small Q4 score edge for half, 0.494 for possession, with no difference in points. Source: PR 13."
+        "In the tournament scenarios their predicted values differ by 1.3 points on average. The left card is offense"
+        " only, on the tournament's 2024 scenarios. The right card is a different sample: for a targeted run I took "
+        "2022 to 2025 pools and kept the Q4 scenarios where either side's mix differs, offense or defense. Self-play "
+        "gap, realized minus predicted value, is minus 0.026 plus or minus 0.030 in Q4, consistent with zero. Diluted"
+        " over all Q4 scenarios the edge is about +0.002 in score, far inside a 100-scenario run's plus or minus "
+        "0.012. That's why the 100-scenario tournament couldn't see it. The large run, all 193 Q4 starts times 24 "
+        "reps, now detects a small Q4 score edge for half, 0.494 for possession, with no difference in points. "
+        "Source: PR 13."
     ),
     19: (
         "All three rows are the large run: all 433 eligible 2024 starts times 24 reps, same seeds for every coach.\n"
         "half_exploit best-responds to the fitted NFL call mix. Against that policy it scores 0.548 in Q2 and 0.582 "
         "in Q4, slightly above half's 0.543 and 0.580. Head to head it ties half in both quarters: Q2 0.498 [0.496, "
-        "0.500], Q4 0.498 [0.493, 0.503]. Its net points are borderline in both quarters, about -0.05 to -0.08 per "
-        "half. An earlier 4-rep draw showed a Q4 loss, 0.471. The large run did not reproduce it, so treat that as an "
-        "unlucky draw. A separate paired run, all 2024 scenarios times 12 reps, put its Q2 gain over half against the "
-        "NFL policy at +0.8 points [+0.4, +1.2].\n"
+        "0.500], Q4 0.498 [0.493, 0.503]. On net points it shows a small Q2 loss, -0.08 [-0.13, -0.01], and a "
+        "borderline Q4 one, -0.05 [-0.09, -0.001]. An earlier 4-rep draw showed a Q4 loss, 0.471. The large run did "
+        "not reproduce it, so treat that as an unlucky draw. A separate paired run, all 2024 scenarios times 12 reps,"
+        " put its Q2 gain over half against the NFL policy at +0.8 points [+0.4, +1.2].\n"
         "half_no_prevent plans with three-call tables for both sides and never calls Prevent itself. Its opponent, "
-        "baseline half, keeps all four calls. It loses Q2 to half, 0.496 [0.494, 0.498], with -0.12 net points. Q4 is "
-        "a tie, 0.498 [0.493, 0.502], with borderline points, about -0.04. It still beats the NFL policy, 0.545 and "
+        "baseline half, keeps all four calls. It loses Q2 to half, 0.496 [0.494, 0.498], with -0.12 net points. Q4 is"
+        " a tie, 0.498 [0.493, 0.502], with borderline points, about -0.04. It still beats the NFL policy, 0.545 and "
         "0.575.\n"
         "half_shrunk moves Prevent's laws halfway to the other calls. It was not in the large run. In the final "
         "tournament draw it scored 0.503 [0.495, 0.510] in Q2 and 0.495 [0.479, 0.511] in Q4 vs half. It tied except "
         "one full run (all scenarios times 6) where it lost Q4, 0.488 [0.480, 0.495].\n"
         "half_exploit plays the best pure call against the empirical policy's mix for that down and distance. Clock, "
         "tries and kickoffs stay half's. The exploited model is fit on 2021 to 2023 and the opponent plays 2024.\n"
-        "rl: one round of approximate policy iteration on top of half. Against a fixed empirical opponent, half plays "
-        "every snap except one random offensive snap per game. That gives Monte Carlo returns from the full "
+        "rl: one round of approximate policy iteration on top of half. Against a fixed empirical opponent, half plays"
+        " every snap except one random offensive snap per game. That gives Monte Carlo returns from the full "
         "simulator, penalties included, no caps, on real 2021 to 2023 starts: 437k games, 264,170 samples. Five "
         "bagged gradient-boosted models fit the gap between the return and half's planned value. rl leaves half's "
         "call only when all five agree another call is better by more than a margin of 0.01.\n"
         "In the large run rl ties half: Q2 0.500 [0.500, 0.500], Q4 0.498 [0.496, 0.501]. The model was trained with "
-        "tables planned to 10 yards to go. Here it scores decisions from the 20-yard planner, like the other "
-        "half-based coaches. Its own earlier evaluation, a different protocol, also tied.\n"
-        "What the Q model learned: half underrates its own win probability against empirical by 3.3 points, about the "
-        "same for every action. The action-specific signal cuts held-out error only 3%. Caveat: this is one "
+        "tables planned to 10 yards to go. Here it scores decisions from the 20-yard planner, like the other half-"
+        "based coaches. Its own earlier evaluation, a different protocol, also tied.\n"
+        "What the Q model learned: half underrates its own win probability against empirical by 3.3 points, about the"
+        " same for every action. The action-specific signal cuts held-out error only 3%. Caveat: this is one "
         "improvement step against a fixed training opponent, offensive snap calls only. It does not show the "
         "planner's shortcuts cost little in general."
     ),
     20: (
         "All of these are 100% calls, no mixing. Under the possession solver the same drill is worth 30.8%, with the "
-        "same first call. The possession solver's curve is in the backup slide. Source: reports/insights/summary.json, "
-        "first_and_ten_own_25_timeouts_2_3. The 31.1% is from PR 13."
+        "same first call. The possession solver's curve is in the backup slide. Source: "
+        "reports/insights/summary.json, first_and_ten_own_25_timeouts_2_3. The 31.1% is from PR 13."
     ),
     21: (
         "This slide changed after the kernel-uncertainty run. With the fitted kernel, half calls Prevent on 59.6% of "
@@ -843,12 +845,12 @@ NOTES = {
         "states: 3.2% and 5.6%. But that share is not robust. Across 16 posterior kernel draws the selected "
         "equilibrium's mean share runs from 16% to 91% in Q2 and 12% to 89% in Q4. In every draw it is still above "
         "the NFL labels' 3 to 6%.\n"
-        "Prevent's selected equilibrium share varied widely. Its mean value over the sampled 2025 states stayed "
-        "below 0.4 WP points in Q2 and 1.0 in Q4. With the fitted kernel the values are +0.15 and +0.35. These are "
+        "Prevent's selected equilibrium share varied widely. Its mean value over the sampled 2025 states stayed below"
+        " 0.4 WP points in Q2 and 1.0 in Q4. With the fitted kernel the values are +0.15 and +0.35. These are "
         "averages over states, not bounds for each state. Draws that call Prevent more are the draws where it is "
         "worth more.\n"
-        "Why it moves: Prevent rests on 0.83% of training snaps, 579 of 69,545 weighted snaps, and 14 of 28 cells are "
-        "empty. A review re-solved four draws and found equilibrium selection moves the share by at most about 1 "
+        "Why it moves: Prevent rests on 0.83% of training snaps, 579 of 69,545 weighted snaps, and 14 of 28 cells are"
+        " empty. A review re-solved four draws and found equilibrium selection moves the share by at most about 1 "
         "point, so the swing is real sensitivity to the Prevent parameters, not a tie-break.\n"
         "NFL label rule: last 2:00, Q2 at least 35 yards to goal, Q4 at least 25 yards and the defense leads. So the "
         "label is confounded with late-half offense. With the fitted kernel, usage rises as the clock runs down: Q4 "
@@ -857,44 +859,49 @@ NOTES = {
     ),
     22: (
         "Source: reports/insights/summary.json. Yards exclude turnover returns, play shares use soft labels. Against "
-        "Prevent, screens give fewer turnovers and deep passes give more 20-yard gains. Deep beating short for 10+ yards "
-        "against Prevent holds across priors and labelings, that's on the poster.\n"
+        "Prevent, screens give fewer turnovers and deep passes give more 20-yard gains. Deep beating short for 10+ "
+        "yards against Prevent holds across priors and labelings, that's on the poster.\n"
         "Other solver habits from the possession tournament: spikes (0.29 per Q2 half, 0.17 Q4) and two-point tries "
-        "(0.13, 0.09) that the fitted NFL policy never makes. Under half, going for two when up 1 after a late TD from "
-        "down 5 is worth +8.3 WP points over the PAT (possession solver: -9.4), because a conversion forces a field goal "
-        "just to tie."
+        "(0.13, 0.09) that the fitted NFL policy never makes. Under half, going for two when up 1 after a late TD "
+        "from down 5 is worth +8.3 WP points over the PAT (possession solver: -9.4), because a conversion forces a "
+        "field goal just to tie."
     ),
     23: (
         "This is the football version of the baseball paper's real-game check. Take every real end-of-half snap from "
-        "2021 to 2025 that the solver can score, 20,521 snaps from 1,288 games. For each one, regret is the win "
+        "2021 to 2025 that the solver can score, 20,521 snaps from 1,288 games. 2021 to 2024 overlap the seasons the "
+        "kernel (2022 to 2023) and the win-probability leaf (2021 to 2024) were fit on. 2025 alone, all calls, gives "
+        "a similar slope, 0.49 [0.26, 0.72], though its labels come from the same pipeline. For each one, regret is the win "
         "probability the real call gives up against half's equilibrium. The outcome is nflverse's WP change on that "
         "play, a model, not ground truth.\n"
-        "Each WP point of regret is associated with a 0.47 [0.32, 0.62]-point smaller nflverse WP change, controlling "
-        "for the pre-snap state, with game-clustered intervals. That is an association, not a causal effect. A "
-        "one-for-one slope is not expected, because nflverse values the next state under historical play, not half's "
+        "Each WP point of regret is associated with a 0.47 [0.32, 0.62]-point smaller nflverse WP change, controlling"
+        " for the pre-snap state, with game-clustered intervals. That is an association, not a causal effect. A one-"
+        "for-one slope is not expected, because nflverse values the next state under historical play, not half's "
         "optimized play to the end of the half.\n"
-        "The signal comes mostly from 4th-down and clock decisions. Fourth downs are 11% of snaps and carry half the "
-        "residual covariance. For run and pass call types the evidence is weak and depends on how labels are built. "
-        "With explicitly charted labels only, scrimmage plays give -0.075 [-0.227, +0.077].\n"
-        "The baseball-style whole-game test is only suggestive: the team whose Q4 calls were closer to half won 54.1% "
-        "[49.6, 58.4] of 492 games, p = 0.08. So this does not show that following half wins more games. It says the "
-        "solver's game-management advice carries signal outside its own model."
+        "The signal comes mostly from 4th-down decisions. Fourth downs are 11% of snaps and carry half the residual "
+        "covariance. The only scored clock calls are kneels and spikes, and kneels carry about 5%. For run and pass "
+        "call types the evidence is weak and depends on how labels are built. With explicitly charted labels only, "
+        "scrimmage plays give -0.075 [-0.227, +0.077].\n"
+        "The baseball-style whole-game test is only suggestive: the team whose Q4 calls were closer to half won 54.1%"
+        " [49.6, 58.4] of 492 games, p = 0.08. So this does not show that following half wins more games. It says the"
+        " solver's game-management advice carries signal against nflverse's WP model, which shares the state inputs "
+        "but was fit independently of the solver."
     ),
     24: (
         "The measured benchmark: half scores 0.543 in Q2 and 0.580 in Q4 against the fitted NFL policy in the large "
-        "run, about 4 to 8 points. Across 16 posterior kernel draws it kept that edge, and no tested coach beats it "
-        "head to head. Exploit, no Prevent and RL tie at best. WP possession has a small Q4 score loss. On real "
-        "games, regret against half goes with worse plays by nflverse's WP model, mostly on 4th-down and clock calls.\n"
+        "run, about 4 to 8 points. Across 16 posterior kernel draws the edge held, and no tested coach clearly beats "
+        "it head to head. Exploit, no Prevent and RL tie at best. WP possession has a small Q4 score loss. On real "
+        "games, regret against half goes with worse plays by nflverse's WP model, mostly on 4th-down decisions.\n"
         "The one next step: model the late clock, because that is where the kernel is weakest and where hurry-up "
         "offenses live. After that: test whether half adds signal beyond simple late-game rules of thumb on real "
-        "games, and plan over posterior kernel draws instead of one fitted kernel, since Prevent depends on the draw. "
-        "The big caveat throughout: everything is conditional on the fitted simulator, and the defense effects in "
+        "games, and plan over posterior kernel draws instead of one fitted kernel, since Prevent depends on the draw."
+        " The big caveat throughout: everything is conditional on the fitted simulator, and the defense effects in "
         "that simulator are weakly identified."
     ),
     25: (
-        "These are fixed first-and-10 states, one per starting clock in 5-second steps, not a played-out drive. "
-        "At every starting clock shown, the defense calls Prevent. The switch from short to deep comes near 1:15. Without Prevent the offense's plan barely moves. Source: "
-        "possession-solver tables, reports/strategy_maps.json. The offense call is pure at every clock shown."
+        "These are fixed first-and-10 states, one per starting clock in 5-second steps, not a played-out drive. At "
+        "every starting clock shown, the defense calls Prevent. The switch from short to deep comes near 1:15. "
+        "Without Prevent the offense's plan barely moves. Source: possession-solver tables, "
+        "reports/strategy_maps.json. The offense call is pure at every clock shown."
     ),
 }
 

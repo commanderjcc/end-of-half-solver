@@ -1,0 +1,130 @@
+{
+ "season": 2024,
+ "scenarios_per_quarter": 100,
+ "reps": 4,
+ "solver_defense_calls": "all four",
+ "seed": 2026,
+ "scenario_pool": {
+  "2": 240,
+  "4": 193
+ },
+ "status": {
+  "complete": 4800
+ },
+ "results": [
+  {
+   "pair": "epa-possession|empirical",
+   "x": "epa-possession",
+   "y": "empirical",
+   "quarter": 2,
+   "scenarios": 100,
+   "games": 800,
+   "x_score": 0.5378762436356671,
+   "ci95": [
+    0.5300101996971538,
+    0.546206082006996
+   ],
+   "x_points": 1.17625,
+   "points_ci95": [
+    0.9549687499999999,
+    1.4175
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "epa-possession|empirical",
+   "x": "epa-possession",
+   "y": "empirical",
+   "quarter": 4,
+   "scenarios": 100,
+   "games": 800,
+   "x_score": 0.524375,
+   "ci95": [
+    0.5031093750000001,
+    0.545625
+   ],
+   "x_points": 1.1475,
+   "points_ci95": [
+    0.8812187499999999,
+    1.41753125
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "epa|empirical",
+   "x": "epa",
+   "y": "empirical",
+   "quarter": 2,
+   "scenarios": 100,
+   "games": 800,
+   "x_score": 0.5307487721253422,
+   "ci95": [
+    0.5240444246452859,
+    0.537869928449625
+   ],
+   "x_points": 1.06,
+   "points_ci95": [
+    0.8524375000000001,
+    1.27
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "epa|empirical",
+   "x": "epa",
+   "y": "empirical",
+   "quarter": 4,
+   "scenarios": 100,
+   "games": 800,
+   "x_score": 0.525625,
+   "ci95": [
+    0.5075,
+    0.544375
+   ],
+   "x_points": 0.86625,
+   "points_ci95": [
+    0.6374687499999999,
+    1.0975
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "lindsey|epa",
+   "x": "lindsey",
+   "y": "epa",
+   "quarter": 2,
+   "scenarios": 100,
+   "games": 800,
+   "x_score": 0.49593268185389094,
+   "ci95": [
+    0.4884284404499358,
+    0.5035183512040629
+   ],
+   "x_points": -0.2675,
+   "points_ci95": [
+    -0.49125,
+    -0.03371875000000017
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "lindsey|epa",
+   "x": "lindsey",
+   "y": "epa",
+   "quarter": 4,
+   "scenarios": 100,
+   "games": 800,
+   "x_score": 0.533125,
+   "ci95": [
+    0.51,
+    0.555625
+   ],
+   "x_points": -1.2375,
+   "points_ci95": [
+    -1.53753125,
+    -0.9524687500000002
+   ],
+   "dropped_games": 0
+  }
+ ]
+}

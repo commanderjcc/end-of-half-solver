@@ -29,7 +29,9 @@ The game runs on the transition simulator from [football-mdp](https://github.com
 | `src/end_of_half/laws.py` | Planning laws integrated from the kernel, clock and special-teams models |
 | `src/end_of_half/possession.py` | Backward induction over one possession (the pseudo-full game) |
 | `src/end_of_half/value.py` | Win-probability leaf that scores possession ends |
+| `src/end_of_half/epa.py` | Expected-points model and the EPA-maximizing coaches |
 | `src/end_of_half/coaches.py` | Empirical, one-snap (Lindsey) and possession-solver coaches, and the table cache |
+| `src/end_of_half/mcts.py` | Experimental budgeted Monte Carlo tree-search coach in the full simulator |
 | `src/end_of_half/play.py` | Plays a half in the simulator |
 | `scripts/` | Fit the leaf, run the tournament, draw the strategy maps |
 | `reports/README.md` | Results, strategy maps and caveats |
@@ -79,6 +81,39 @@ Measured on ORC (24 CPUs unless noted), with 100 scenarios × 4 reps as the full
 | `--quick`, warm table cache (only non-planning code changed) | 13 min |
 
 Quick scores land within the full run's intervals but are wider (e.g. Q4 possession vs empirical 0.584 [0.541, 0.631] against 0.566 [0.545, 0.588]). Confirm a result with a full run before reporting it.
+
+## Experimental MCTS coach
+
+To try on-demand search without pre-solving every clock, field position and
+score margin, add `mcts` to a tournament pairing:
+
+```sh
+uv run python scripts/tournament.py --pairs 'mcts|empirical' \
+  --mcts-simulations 512 --mcts-depth 80 --scenarios 5 --reps 2 --workers 2
+```
+
+Each decision gets a fresh tree with the requested number of trajectories.
+Search samples the full simulator, including penalties, clock decisions,
+tries, kicks and the opponent's possessions. Independent Exp3 bandits learn
+mixed offense and defense strategies; neither sees the other's sampled call.
+Clock choices preserve offensive timeout priority. Nearby outcomes share
+whole-second/yard tree keys; simulated states retain their original precision.
+
+New nodes use a simple rollout policy through the rest of the half. The depth
+limit counts plays, clock advances and special-team transitions. Cutoffs use
+the win-probability leaf at scrimmage states; pending tries and kicks are
+integrated with the existing planning laws first. An untimed final try uses
+exact conversion probabilities and terminal values. Q4 terminal values score wins/ties/losses exactly;
+Q2 uses the existing halftime boundary. Search does not use possession tables,
+although the Q2 boundary and special-teams cutoffs still initialize planning laws. Smaller
+budgets make iteration cheaper but noisier. This is an experimental strategy,
+with no equilibrium guarantee or measured improvement on fitted-data games yet.
+Existing default tournament pairings and table coaches are unchanged.
+
+`mcts-epa` searches the same way, with expected points as the heuristic at the
+bottom of the tree instead of rollouts; it needs the EP model from
+`scripts/fit_expected_points.py`. See "MCTS with expected points at the bottom"
+in `reports/README.md`.
 
 ## Updating football-mdp
 

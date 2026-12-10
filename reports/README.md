@@ -96,6 +96,56 @@ All maps come from the possession solver's tables (`strategy_maps.json`). Choice
 
 The empirical coach never spikes, goes for two or kicks onside: its policies have no such actions.
 
+## Maximizing EPA instead of win probability
+
+**Question.** What if a coach maximizes expected points added (EPA) instead of win probability, and its defense minimizes the offense's EPA?
+
+**Coaches** (`epa.py`). The EPA coaches run the same solvers with points instead of win probability as the value. A state is worth the margin plus the possessing team's expected points (EP), so the game stays zero-sum. The half's end is worth its margin, plus in Q2 the EP of the second-half kickoff. There is no kneel-out floor. EP is a gradient-boosted fit to nflverse's `ep` (holdout 2025: R² 0.970, RMSE 0.24 points; 0.960 and 0.25 in the final two minutes; `expected_points.json`), so it can be evaluated at any planning state. Values are linear in the margin, so the score never changes a decision and only margin 0 is solved.
+
+- **EPA (one-snap)** maximizes each snap's EPA: the matrix game is scored by EP at the next snap, like Lindsey's frontier.
+- **EPA possession solver** maximizes the possession's total EPA by backward induction. EPA telescopes, so that is the EP at the possession's end.
+
+**Results** (same 2024 scenarios and protocol as above: 100 per quarter, 4 reps, both seats, all 4,800 games completed). Points are the net points scored by X's team over the rest of the half relative to Y's in the same seat. The win-probability coaches' points come from the original tournament's games.
+
+| X vs Y | Q2 score | Q2 points | Q4 score | Q4 points |
+| --- | --- | --- | --- | --- |
+| EPA possession solver vs Empirical | **0.538** [0.530, 0.546] | **+1.18** [+0.95, +1.42] | 0.524 [0.503, 0.546] | **+1.15** [+0.88, +1.42] |
+| EPA (one-snap) vs Empirical | 0.531 [0.524, 0.538] | +1.06 [+0.85, +1.27] | 0.526 [0.507, 0.544] | +0.87 [+0.64, +1.10] |
+| Lindsey (win probability) vs EPA (one-snap) | 0.496 [0.488, 0.504] | −0.27 [−0.49, −0.03] | **0.533** [0.510, 0.556] | −1.24 [−1.54, −0.95] |
+| *WP possession solver vs Empirical* | *0.540* | *+1.09* [+0.87, +1.31] | *0.566* | *+0.28* [+0.06, +0.48] |
+| *Lindsey vs Empirical* | *0.520* | *+0.55* | *0.554* | *+0.19* [−0.05, +0.44] |
+
+**How it does.**
+- Against real coaches, maximizing EPA gains about 1.1–1.2 net points per half in both quarters, the most of any coach. That turns into +3.8 (Q2) and +2.4 (Q4) points of win probability.
+- In Q2, maximizing EPA is almost the same as maximizing win probability. The EPA possession solver matches the win-probability solver against Empirical (0.538 vs 0.540), and one-snap EPA ties Lindsey (0.496).
+- In Q4, it is not. The EPA coaches score more points but win less: 0.524 against Empirical, compared with 0.566 for the win-probability solver. Head to head, Lindsey beats one-snap EPA on win probability (0.533) while losing 1.24 points per half. The win-probability coach trades points for clock.
+- The gap is what EPA cannot see. Per Q4 team-half, the EPA possession solver kneels 0.06 times (the win-probability solver kneels 0.71). It drains the clock 0.16 times (0.48) and calls 0.78 timeouts (0.67). It goes for two 0.29 times (0.09): two-point tries are worth 2 × 47.9% = 0.96 expected points against 0.95 for the extra point, a tie it breaks regardless of the score. Like the win-probability solvers, it throws far more screens and deep balls than real coaches.
+- The cost lands mostly on leaders. Take the team that starts the scenario with the ball in Q4, counting a tie as half a win. When it leads, the EPA possession solver scores 95.6%, the same as real coaches (96.0%). The win-probability solver ends those halves by kneeling. When it trails, the EPA solver scores 25.6%, against 19.8% for real coaches. Outright wins are 23.0% against 17.1%. When behind, more expected points is close to more win probability.
+
+Points per half are paired differences over the same scenarios and seeds. Their intervals are 95% bootstrap intervals over scenarios, like the scores. The behaviour counts pool every game a coach played in either tournament (`tournament-epa/games.jsonl` and `tournament/games.jsonl`).
+
+## MCTS with expected points at the bottom
+
+**Question.** Does Monte Carlo tree search do better with EP as its leaf heuristic instead of random rollouts?
+
+**Coach** (`mcts-epa`, `EPAMCTSCoach` in `mcts.py`). Each decision searches the full simulator from scratch, opponent possessions included. There are no rollouts. Each trajectory descends the tree, expands one node and scores it with margin + EP. Pending tries and kicks use the EPA continuation, and a running-clock dead ball plays its clock decision before it is scored. Ends of the half are worth their points, as for the EPA coaches, so this coach maximizes expected net points, not win probability. Each side picks calls with UCB on its mean reward, which is the points gained since the root (14 points to a reward of 1). The mixed strategy is the visit frequencies. Exp3, which the original `mcts` coach uses, barely moved off uniform on gaps of a few points: on a synthetic field goal decision it chose the kick 15–31% of the time after 256–1,024 simulations, against 75–98% for UCB.
+
+**Results** (`--quick`: 40 scenarios per quarter, 2 reps, both seats, solvers planned to 10 yards to go; 512 simulations per decision; all 960 games completed; `tournament-mcts-epa-quick/`). Quick intervals are wide; confirm with a full run before relying on them.
+
+| X vs Y | Q2 score | Q2 points | Q4 score | Q4 points |
+| --- | --- | --- | --- | --- |
+| MCTS-EPA vs Empirical | 0.504 [0.488, 0.520] | +0.36 [−0.14, +0.85] | 0.503 [0.459, 0.547] | +0.59 [+0.07, +1.09] |
+| MCTS-EPA vs EPA possession solver | 0.477 [0.462, 0.493] | −0.72 [−1.25, −0.19] | 0.466 [0.425, 0.509] | −1.09 [−1.66, −0.56] |
+| MCTS-EPA vs WP possession solver | 0.483 [0.465, 0.501] | −0.38 [−0.93, +0.17] | **0.403** [0.356, 0.447] | +0.03 [−0.61, +0.70] |
+| *MCTS (Exp3, rollouts, 256 simulations) vs Empirical* | *0.470* | | *0.438* | |
+| *MCTS (Exp3, rollouts, 256 simulations) vs WP possession solver* | *0.424* | | *0.375* | |
+
+**How it does.**
+- It now plays real coaches even on wins and outscores them in Q4 by about half a point per half. The rollout version lost to real coaches in both quarters, although at half the simulation budget (italic rows, from PR #12's quick run).
+- It does not reach the solver it approximates. The EPA possession solver outscores it by 0.7 (Q2) and 1.1 (Q4) points per half.
+- Like the other EPA coaches, it loses Q4 wins to the win-probability solver (0.403) with no points edge: it does not value running out the clock.
+- At about 2.5 seconds per decision on one CPU, the 960 games took an hour on a 24-CPU node.
+
 ## Tests the conjectures have survived (and where they are weakest)
 
 **Win-probability leaf.** Fit on 2021–24 regular-season snaps (158,717) and scored on the untouched 2025 season (38,770 snaps):
@@ -128,8 +178,13 @@ OMP_NUM_THREADS=1 uv run python scripts/tournament.py \
 OMP_NUM_THREADS=1 uv run python scripts/tournament.py --no-prevent --pairs "possession|empirical" \
     --reps 2 --workers 6 --output reports/tournament-no-prevent
 OMP_NUM_THREADS=1 uv run --with matplotlib python scripts/strategy_maps.py
+uv run python scripts/fit_expected_points.py                    # EP model + expected_points.json (~5 s)
+OMP_NUM_THREADS=1 uv run python scripts/tournament.py --pairs "epa|empirical,epa-possession|empirical,lindsey|epa" \
+    --scenarios 100 --reps 4 --workers 24 --output reports/tournament-epa         # 38 min on 24 ORC CPUs
+sbatch scripts/tournament.sbatch --quick --pairs "mcts-epa|empirical,mcts-epa|possession,mcts-epa|epa-possession" \
+    --mcts-simulations 512 --mcts-depth 80 --output reports/tournament-mcts-epa-quick  # 1 h on 24 ORC CPUs
 ```
 
 Solved tables are cached as half-precision snap values under `data/game/tables/<fingerprint>/` (about 30 MB each; Git-ignored). The fingerprint covers the kernel parameters, the leaf, the planning code and the models' context. On this VM, scikit-learn's histogram trees must run with one OpenMP thread (`value.py` pins it), or they run about 100 times slower.
 
-Files: `tournament/` and `tournament-no-prevent/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), `strategy_maps.json` and figures, `win_probability.json`.
+Files: `tournament/`, `tournament-no-prevent/`, `tournament-epa/` and `tournament-mcts-epa-quick/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), `strategy_maps.json` and figures, `win_probability.json`.

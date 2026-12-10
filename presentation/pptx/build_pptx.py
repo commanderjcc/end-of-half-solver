@@ -101,6 +101,20 @@ def field_background(center: float, path: Path, width_yd: float = 28.0) -> None:
         ax.plot([x, x], [0, h], color=mark, lw=7 if x in (10, 110) else 4.5, solid_capstyle="butt")
     ax.plot([120, 120], [0, h], color=mark, lw=4.5)
     _yard_numbers(ax, x0, x1, h * 0.10, 56, mark, width_yd / W)
+    # Keep the slide-number corner clear: fade the field marks out under it.
+    import numpy as np
+
+    ypi = width_yd / W  # yards per inch
+    fw, fh = 2.4, 1.4  # inches
+    gx, gy = np.meshgrid(np.linspace(fw, 0, 240), np.linspace(fh, 0, 140))
+    r = np.hypot(gx / fw, gy / fh)
+    rgba = np.zeros((140, 240, 4))
+    rgba[..., :3] = matplotlib.colors.to_rgb(FIELD_BASE)
+    rgba[..., 3] = np.clip((1 - r) / 0.45, 0, 1)
+    ax.imshow(rgba, extent=(x1 - fw * ypi, x1, 0, fh * ypi), origin="upper", zorder=10,
+              interpolation="bilinear", aspect="auto")
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(0, h)
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
@@ -246,6 +260,10 @@ class Deck:
         self.prs = Presentation()
         self.prs.slide_width = Inches(W)
         self.prs.slide_height = Inches(H)
+        sz = self.prs.part._element.find(
+            "{http://schemas.openxmlformats.org/presentationml/2006/main}sldSz")
+        if "type" in sz.attrib:  # the default template says 4:3, this deck is 16:9 widescreen
+            del sz.attrib["type"]
         self.layout = self.prs.slide_layouts[6]
         self.n = 0
 
@@ -264,8 +282,23 @@ class Deck:
         return s
 
 
-def take(s, text, y=1.1, x=0.6, w=12.1, size=21):
-    return add_text(s, x, y, w, 0.5, [text], size=size, color=WHITE)
+def band(s, x, y, w, h):
+    """Subtle dark translucent band behind white text on the field."""
+    from pptx.oxml.ns import qn
+
+    r = add_rect(s, x, y, w, h, "0E1F11", MSO_SHAPE.ROUNDED_RECTANGLE)
+    clr = r.fill._xPr.find(qn("a:solidFill")).find(qn("a:srgbClr"))
+    clr.append(clr.makeelement(qn("a:alpha"), {"val": "55000"}))
+    return r
+
+
+def take(s, text, y=1.1, x=0.6, w=12.1, size=21, h=0.5):
+    """White takeaway line over the field. text: str, or a list holding one run list."""
+    paras = text if isinstance(text, list) else [text]
+    plain = "".join(r if isinstance(r, str) else r[0] for r in (paras[0] if isinstance(paras[0], list) else [paras[0]]))
+    est = min(w, len(plain) * size * 0.0068)  # rough Arial width in inches
+    band(s, x - 0.12, y - 0.03, est + 0.3, h + 0.06)
+    return add_text(s, x, y, w, h, paras, size=size, color=WHITE, anchor=MSO_ANCHOR.MIDDLE)
 
 
 def code(t):
@@ -325,10 +358,11 @@ def build() -> Path:
         [("Scope", {"b": True})], "first snap with 2:00 or less left",
     ], size=15)
     cx, cy, cw, ch = card(s, 4.8, 1.25, 7.9, 1.75, "Every snap, both coaches call at once")
-    add_text(s, cx, cy, cw, ch, [
-        [("Offense   ", {"b": True}), "run · screen · short · deep"],
-        [("                 ", {}), ("or kneel, spike, FG, punt", {"c": MUTED})],
-        [("Defense   ", {"b": True}), "Prevent · aggressive · man · zone"],
+    add_text(s, cx, cy, 1.1, ch, [[("Offense", {"b": True})], " ", [("Defense", {"b": True})]], size=16, space=2)
+    add_text(s, cx + 1.1, cy, cw - 1.1, ch, [
+        "run · screen · short · deep",
+        [("or kneel, spike, FG, punt", {"c": MUTED})],
+        "Prevent · aggressive · man · zone",
     ], size=16, space=2)
     cx, cy, cw, ch = card(s, 4.8, 3.2, 7.9, 1.15, "Every running-clock dead ball")
     add_text(s, cx, cy, cw, ch, ["timeout? then tempo: hurry · normal · drain"], size=16)
@@ -399,26 +433,32 @@ def build() -> Path:
         ["substitutions, walks", "tempo and timeouts at running-clock dead balls, spikes, kneels, onside kicks, two-point tries"],
         ["win or loss", "Q4 tie = ½, Q2 needs a halftime win-probability value"],
     ], [3.6, 8.2], size=17, row_h=0.72, align=["l", "l"])
-    take(s, "One possession table: 127k states × 121 seconds.", y=5.6)
+    take(s, "One possession table: 127k states × 121 clock values (0:00 to 2:00).", y=5.6)
 
     # 11 coaches (new)
     s = d.slide("The coaches we tested", next(bg), NOTES[11])
-    cx, cy, cw, ch = card(s, 0.45, 1.15, 12.2, 5.75)
+    cx, cy, cw, ch = card(s, 0.45, 1.1, 11.9, 6.05)
     asis = ("as ", {"c": MUTED}), code("half")
+    hp = lambda t: [code("half"), t]  # noqa: E731
     table(s, cx, cy, cw, [
-        ["Coach", "Plans over", "Maximizes", "End of horizon"],
-        ["empirical", "nothing: fitted NFL call frequencies", "n/a", "none"],
-        ["WP possession", "one possession", "win probability", "win-probability leaf"],
-        ["EPA possession", "one possession", "expected points", "none (expected points)"],
-        ["EPA one-snap", "the next snap", "expected points", "none (expected points)"],
-        ["MCTS, rollouts", "tree search in the simulator", "win probability", "rollouts, then the leaf"],
-        ["MCTS-EPA", "tree search in the simulator", "expected points", "none (margin + expected points)"],
-        [[code("half")], "the whole half, both teams", "win probability", "none (Q2: leaf at halftime)"],
-        [[code("half_exploit")], [code("half"), ", best reply to NFL calls"], "win probability", list(asis)],
-        ["no Prevent", [code("half"), " without Prevent"], "win probability", list(asis)],
-        [[code("rl")], [code("half"), " + learned offense overrides"], "win probability", list(asis)],
-    ], [2.3, 3.75, 2.1, 3.75], size=15, row_h=0.49, align=["l"] * 4,
-        bold_cells={(i, 0) for i in range(1, 11)})
+        ["Coach", "Plans over", "Maximizes", "Scores the cutoff with"],
+        ["empirical", "none: fitted NFL call frequencies", "n/a", "none"],
+        ["WP possession", "one possession", "WP", "WP leaf + kneel-out floor"],
+        ["EPA possession", "one possession", "EP", "margin + EP at possession end"],
+        ["EPA one-snap", "the next snap", "EP", "margin + EP at next snap"],
+        ["MCTS, rollouts", "tree search in the simulator", "WP", "rollouts, then WP leaf"],
+        ["MCTS-EPA", "tree search in the simulator", "EP", "margin + EP at new nodes"],
+        [[code("half")], "the whole half, both teams", "WP", "Q4 result, Q2 halftime WP"],
+        [[code("half_exploit")], hp(", best reply to NFL calls"), "WP", list(asis)],
+        ["no Prevent", hp(", planned without Prevent"), "WP", list(asis)],
+        [[code("half_shrunk")], hp(", Prevent's laws shrunk"), "WP", list(asis)],
+        [[code("half_robust")], hp(", offense ignores Prevent"), "WP", list(asis)],
+        [[code("rl")], hp(" + learned offense overrides"), "WP", list(asis)],
+    ], [2.25, 4.0, 1.45, 3.9], size=15, row_h=0.41, align=["l"] * 4,
+        bold_cells={(i, 0) for i in range(1, 13)})
+    fine(s, cx, cy + 13 * 0.41 + 0.08, cw,
+         "WP = win probability. EP = expected points. The cutoff is where planning stops and the state is scored.",
+         size=12)
 
     # 12 backward
     s = d.slide("Solve backward in time", next(bg), NOTES[12])
@@ -432,7 +472,7 @@ def build() -> Path:
 
     # 13 possession vs empirical
     s = d.slide("Lookahead beats NFL habits", next(bg), NOTES[13])
-    take(s, "Solving one possession beats NFL habits in both quarters.")
+    take(s, "Solving one possession beats the fitted NFL policy in simulation.")
     cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 3.4)
     pic_fit(s, g[5], cx, cy, cw, 2.4)
     fine(s, cx, cy + 2.5, cw, legend)
@@ -449,13 +489,13 @@ def build() -> Path:
     ], [2.7, 1.0, 1.0, 1.0, 1.0], size=17, row_h=0.5, bold_cells={(1, 2), (2, 3)},
         colors={(1, 2): KERNTXT, (2, 3): KERNTXT})
     cx, cy, cw, ch = card(s, 7.9, 1.85, 4.8, 2.6, "Kneel-out floor")
-    add_text(s, cx, cy, cw, ch, [["The leaf never reaches 0 or 1. Its hand-built floor let a trailing team keep up to ",
+    add_text(s, cx, cy, cw, ch, [["The leaf never reaches 0 or 1. Even with the kneel-out floor, the leaf-based solver gave the trailing team up to ",
                                   ("20%", {"b": True}), " against an opponent who could kneel."]], size=16)
 
     # 15 MCTS
     s = d.slide("Tree search fell short", next(bg), NOTES[15])
-    add_text(s, 0.6, 1.1, 12.1, 0.5, [["Rollout MCTS lost to both. MCTS-EPA tied NFL habits, lost to ",
-                                           code("half"), "."]], size=21, color=WHITE)
+    take(s, [["Rollout MCTS lost to both. MCTS-EPA tied NFL habits, lost to ",
+                                           code("half"), "."]])
     cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 4.6)
     pic_fit(s, g[6], cx, cy, cw, 3.65)
     fine(s, cx, cy + 3.8, cw, "Final tournament, 60 scenarios × 2 reps per quarter. Arrow: CI runs below the axis.")
@@ -477,7 +517,7 @@ def build() -> Path:
 
     # 17 half
     s = d.slide([code("half"), " holds up head to head"], next(bg), NOTES[17])
-    add_text(s, 0.6, 1.1, 12.1, 0.5, [["No tested coach clearly beats ", code("half"), "."]], size=21, color=WHITE)
+    take(s, [["No tested coach clearly beats ", code("half"), "."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 5.0)
     pic_fit(s, g[7], cx, cy, cw, 4.0)
     fine(s, cx, cy + 4.1, cw, ["Score vs the fitted NFL policy, 95% CI. Right: vs ", code("half"), ", a tie when the CI covers 0.50."], size=12)
@@ -485,8 +525,8 @@ def build() -> Path:
 
     # 18 half vs possession
     s = d.slide(["Where ", code("half"), " and WP possession differ"], next(bg), NOTES[18])
-    add_text(s, 0.6, 1.05, 12.1, 0.8, [["Offense mixes seldom differ at the first Q4 snap. In a separate Q4 sample, ",
-                                        code("half"), " edged WP possession."]], size=21, color=WHITE)
+    take(s, [["First Q4 offense calls seldom differ. In a separate Q4 sample, ",
+                                        code("half"), " edged WP possession."]])
     cx, cy, cw, ch = card(s, 0.6, 2.2, 5.9, 2.9, "Offense mix differs, 2024 draw")
     pic_fit(s, g[9], cx, cy + 0.05, cw, 1.6)
     fine(s, cx, cy + 1.85, cw, "2024 scenarios, total variation > 0.1", size=13, align=PP_ALIGN.CENTER)
@@ -497,8 +537,7 @@ def build() -> Path:
 
     # 19 beat half
     s = d.slide(["Trying to beat ", code("half")], next(bg), NOTES[19])
-    add_text(s, 0.6, 1.1, 12.1, 0.5, [["A small Q2 gain against NFL habits. None beat ", code("half"), " head to head."]],
-             size=21, color=WHITE)
+    take(s, [["A small Q2 gain against NFL habits. No variant clearly beats ", code("half"), " head to head."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 4.6)
     pic_fit(s, g[8], cx, cy, cw, 2.45)
     add_text(s, cx + 0.3, cy + 2.55, cw - 0.6, 1.9, [
@@ -510,8 +549,8 @@ def build() -> Path:
 
     # 20 drill
     s = d.slide("Down 3 throws short, then deep", next(bg), NOTES[20])
-    add_text(s, 0.6, 1.1, 12.1, 0.5, [["Q4, 1st and 10 at own 25, offense 2, defense 3 timeouts. ", code("half"),
-                                       "'s first call:"]], size=21, color=WHITE)
+    take(s, [["Q4, 1st and 10 at own 25, offense 2, defense 3 timeouts. ", code("half"),
+                                       "'s first call:"]])
     cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 4.5)
     pic_fit(s, g[10], cx, cy + 0.1, cw, 3.4)
     add_text(s, cx, cy + 3.65, cw, 0.45, [["Every call is pure. Down 3 from 2:00, the drill is worth ",
@@ -519,12 +558,11 @@ def build() -> Path:
 
     # 21 prevent
     s = d.slide("Lots of Prevent, little value", next(bg), NOTES[21])
-    add_text(s, 0.6, 1.1, 12.1, 0.5, [[code("half"), " calls Prevent often. On average it is worth under 0.4 WP points."]],
-             size=21, color=WHITE)
+    take(s, [[code("half"), " calls Prevent often. On average it is worth under 0.4 WP points."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 6.3, 5.1)
     pic_fit(s, fig["prevent_usage"], cx, cy, cw, 4.15)
-    fine(s, cx, cy + 4.2, cw, "Prevent is 0.83% of training snaps by weight. Q4 labels need a lead and 25+ yards.",
-         h=0.5, size=12, color=KERNTXT)
+    add_text(s, cx, cy + 4.2, cw, 0.5, ["Prevent is 0.83% of training snaps by weight.",
+                                         "Q4 labels need a lead and 25+ yards."], size=12, color=KERNTXT, space=0)
     cx, cy, cw, ch = card(s, 7.2, 1.8, 5.5, 2.5, "Share of scrimmage calls")
     add_text(s, cx, cy, cw, ch, [[code("half"), ": ", ("59.6%", {"b": True}), " (Q2), ", ("68.1%", {"b": True}), " (Q4)"],
                                  "NFL labels: 3.2% and 5.6%",
@@ -537,7 +575,7 @@ def build() -> Path:
 
     # 22 passing
     s = d.slide("Deep passes trade sacks for gains", next(bg), NOTES[22])
-    take(s, "Deep trades a 15% sack risk for nearly 3× the 20-yard gains.")
+    take(s, "Versus short passes, deep risks 15% sacks for nearly 3× the gains of 20+ yards.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 7.0, 4.95, "Fitted kernel vs Prevent, 1st and 10, own 25")
     table(s, cx, cy + 0.05, cw, [
         ["per call", "screen", "short", "deep"],
@@ -573,7 +611,7 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 8.5, 1.25, 4.2, 4.2, "WP possession, not half")
     add_text(s, cx, cy, cw, ch, [
         ["Q4, down 3, 1st and 10 at own 25, offense 2, defense 3 timeouts. Worth ", ("30.8%", {"b": True}), " from 2:00."],
-        ["Its defense is Prevent on every snap. Without Prevent the defense plays balanced man and the drill is worth ",
+        ["At every starting clock shown, the defense calls Prevent. Without Prevent the defense plays balanced man and the drill is worth ",
          ("32.9%", {"b": True}), "."],
     ], size=15, space=10)
 
@@ -654,11 +692,13 @@ NOTES = {
     10: (
         "Plays, timeouts and runoff all take random time, hence the 1-second grid. The 127k is per football possession "
         "table. The baseball paper gives no comparable count, so this is about why the clock multiplies states, not a "
-        "size contest. There's no overtime in this model, so a Q4 tie is worth a half. Solving every margin needed 182 "
-        "of these tables, about 4 CPU-hours."
+        "size contest. The 121 is clock values, 0:00 through 2:00 on the 1-second grid. There's no overtime in this "
+        "model, so a Q4 tie is worth a half. The original two-coach benchmark solved 182 of these tables, across "
+        "margins and halftime receivers, in about 4 CPU-hours."
     ),
     11: (
-        "These are the names on the next slides. Every coach plays the same simulator, and every table coach solves "
+        "These are the names on the next slides. WP means win probability, EP means expected points. Every coach "
+        "plays the same simulator, and every table coach solves "
         "each snap's call matrix exactly.\n"
         "empirical: the fitted NFL policy. Observed calls, fourth-down choices, tempo and timeouts by situation. No "
         "planning.\n"
@@ -666,14 +706,20 @@ NOTES = {
         "possession ends it uses the learned win-probability leaf, with a kneel-out floor.\n"
         "EPA possession and EPA one-snap: the same solvers with points as the value, margin plus the possessing team's "
         "expected points. Possession plans to the end of the drive, one-snap scores the next snap. No win-probability "
-        "leaf and no kneel-out floor.\n"
+        "leaf and no kneel-out floor. EPA possession scores the possession's end by margin plus EP, EPA one-snap "
+        "scores the next snap the same way.\n"
         "MCTS, rollouts: tree search in the full simulator at decision time, 512 simulations and depth 80. New nodes "
         "are scored by a simple rollout policy, depth cutoffs by the win-probability leaf. MCTS-EPA: the same search "
         "scored by margin plus expected points, with UCB in place of Exp3.\n"
         "half: solves every margin's possession together, backward in time, and plays the opponent's possession out. "
-        "In Q4 nothing is scored by a leaf. In Q2 the leaf only values the second-half kickoff.\n"
-        "half_exploit: half's tables, but its snap calls best-respond to the fitted NFL call mix. no Prevent: half with "
-        "Prevent removed for both sides. rl: half plus one round of learned overrides on offensive snap calls."
+        "In Q4 the half plays out to its result. In Q2 the leaf only values the second-half kickoff, so the cutoff is "
+        "halftime win probability.\n"
+        "half_exploit: half's tables, but its snap calls best-respond to the fitted NFL call mix.\n"
+        "Prevent variants, all built on half: no Prevent (half_no_prevent) plans with three defensive calls for both "
+        "sides and never calls Prevent itself, while its opponent, baseline half, keeps all four calls. half_shrunk "
+        "moves Prevent's result, gain and sack laws halfway to the mean of the other three calls. half_robust plans "
+        "its offense as if the defense had no Prevent, but its defense keeps the full tables.\n"
+        "rl: half plus one round of learned overrides on offensive snap calls."
     ),
     12: (
         "Approximations: a 1-second clock, yards to go capped at 20, margins capped at plus or minus 16 in Q4 and 14 in "
@@ -681,8 +727,9 @@ NOTES = {
     ),
     13: (
         "WP possession solves the whole current possession and scores its end with the win-probability leaf. It's the "
-        "football version of baseball's deeper AI managers. Against the fitted NFL policy it scores 0.539 in Q2 and "
-        "0.584 in Q4, and both intervals sit above 0.50. That row is the final tournament.\n"
+        "football version of baseball's deeper AI managers. In simulation, against the fitted NFL policy, it scores "
+        "0.539 in Q2 and 0.584 in Q4, and both intervals sit above 0.50. That is a claim about the fitted policy "
+        "inside the fitted simulator, not about real NFL coaches. That row is the final tournament.\n"
         "Score 0.55 is about plus 5 points of win probability. Q2 scores modeled win probability at halftime, Q4 scores "
         "a win as 1 and a regulation tie as a half. Bars are 95% scenario-bootstrap intervals, same seeds, both seats. "
         "They are conditional on the fitted model: they don't include model uncertainty."
@@ -714,7 +761,7 @@ NOTES = {
         "one seed for everyone, planning to 20 yards to go. MCTS is slow, so it played the first 60 scenarios, 2 reps.\n"
         "half solves every margin's possession together, backward in time. A possession end hands the opponent its own "
         "solved series. No kneel-out floor needed, and in Q2 the leaf only values the second-half kickoff.\n"
-        "Right side: every other coach against half. In Q2 half wins every head to head except a tie with half_exploit, "
+        "Right side: the coaches shown, each against half. In Q2 half wins every head to head except a tie with half_exploit, "
         "0.501 [0.493, 0.509]. In Q4 it ties possession, 0.496 [0.479, 0.513], and beats the rest. So no tested coach "
         "clearly beats half head to head. That is the claim, not that half is the best coach on every measure.\n"
         "half_exploit has the highest scores against the fitted NFL policy, 0.554 and 0.586, because it is built to "
@@ -802,7 +849,8 @@ NOTES = {
         "effects in that simulator are weakly identified."
     ),
     24: (
-        "The switch from short to deep comes near 1:15. Without Prevent the offense's plan barely moves. Source: "
+        "These are fixed first-and-10 states, one per starting clock in 5-second steps, not a played-out drive. "
+        "At every starting clock shown, the defense calls Prevent. The switch from short to deep comes near 1:15. Without Prevent the offense's plan barely moves. Source: "
         "possession-solver tables, reports/strategy_maps.json. The offense call is pure at every clock shown."
     ),
 }

@@ -13,7 +13,7 @@ from football_transition.kernel.sampler import KernelParameters, ScrimmageKernel
 from football_transition.transition import Models
 from football_transition.transition.clock import LEVELS
 
-from end_of_half.coaches import EmpiricalCoach, Planner, SolverCoach, kneel_out
+from end_of_half.coaches import EmpiricalCoach, ExploitCoach, Planner, SolverCoach, kneel_out, shrink_prevent
 from end_of_half.laws import N_TIME_GROUPS, split_mass, table_pmf
 from end_of_half.matrix import _lp, solve_game, solve_games
 from end_of_half.play import HalfContext, play_half
@@ -302,6 +302,49 @@ def test_half_coach_finishes_the_half(planner, half):
                            kernel=kernel, models=planner.models, rng=np.random.default_rng(seed),
                            end_value=lambda m: planner.end_value(4, m, False))
         assert result.status == "complete"
+
+
+def test_shrink_prevent_moves_only_prevent_toward_the_other_calls():
+    params = synthetic_params()
+    p = 0  # DEFENSE[0] is Prevent
+    assert np.array_equal(shrink_prevent(params, 0.0).gain, params.gain)
+    full = shrink_prevent(params, 1.0)
+    for law, base in ((full.mech, params.mech), (full.gain, params.gain), (full.sack, params.sack)):
+        np.testing.assert_allclose(law[:, p], base[:, 1:].mean(axis=1))
+        np.testing.assert_array_equal(law[:, 1:], base[:, 1:])
+        np.testing.assert_allclose(law.sum(-1), 1.0)
+
+
+def test_robust_half_coach_plans_its_offense_without_prevent(planner, half):
+    p, _ = half
+    no_prevent = Planner(planner.params, planner.models, leaf, horizon=HORIZON, margin_cap=HALF_CAP,
+                         defense_calls=("aggressive", "balanced_man", "balanced_zone"))
+    coach = SolverCoach(p, "half", "half_robust", no_prevent)
+    state = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=7, defense_score=10, quarter=4,
+                      seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=2)
+    rng = np.random.default_rng(0)
+    assert {coach.snap(HalfContext(4), state, "defense", rng) for _ in range(50)} <= set(p.calls)
+    off_game, _ = coach._lookup(HalfContext(4), state, "offense")
+    def_game, _ = coach._lookup(HalfContext(4), state, "defense")
+    assert "prevent" not in off_game.calls and "prevent" in def_game.calls
+    assert coach.snap(HalfContext(4), state, "offense", rng) in ACTIONS
+
+
+def test_exploit_coach_best_responds_to_the_empirical_mix(half):
+    from football_transition.transition.empirical_policy import EmpiricalPolicy
+    p, _ = half
+    policy = EmpiricalPolicy(np.full((4, 5, 4), 0.25), np.full((4, 5, 4), 0.25), np.full((5, 8, 3), 1 / 3))
+    policy.defense[0, 3] = (0.0, 0.0, 0.0, 1.0)  # 1st & 10: always balanced zone
+    policy.offense[0, 3] = (1.0, 0.0, 0.0, 0.0)  # 1st & 10: always run
+    coach = ExploitCoach(p, policy)
+    state = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=7, defense_score=10, quarter=4,
+                      seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=2)
+    game, tables = p.tables("half", 4, -3, False)
+    d = game.snap_decision(tables, HORIZON, 45, 1, 10, 1, 2)
+    rng = np.random.default_rng(0)
+    expected = ACTIONS[int(np.argmax(d.payoff[:, -1]))] if d.special.max() <= d.payoff[:, -1].max() else None
+    assert coach.snap(HalfContext(4), state, "offense", rng) == (expected or ACTIONS[4 + int(np.argmax(d.special))])
+    assert coach.snap(HalfContext(4), state, "defense", rng) == game.calls[int(np.argmin(d.payoff[0]))]
 
 
 def test_half_tables_are_read_back_from_the_cache(planner, tmp_path):

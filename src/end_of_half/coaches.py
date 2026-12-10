@@ -13,6 +13,15 @@
 - ``epa`` and ``epa-possession``: the one-snap and possession solvers planning with
   expected points (``epa.py``), so each maximizes EPA.
 
+Variants of ``half`` for the Prevent question (the kernel's Prevent cells rest on
+about 0.8% of snaps): plan with a ``Planner`` built without Prevent, or on
+``shrink_prevent`` parameters, or give ``SolverCoach`` an ``offense_planner``
+so its offense plans against a defense without Prevent while its defense keeps
+the full tables.
+
+``ExploitCoach`` keeps ``half``'s solved values but, at each snap, best-responds to the
+empirical coach's call mix instead of playing the equilibrium mix.
+
 Solver coaches play mixed equilibrium strategies; they do not model or exploit
 the opponent. A ``Planner`` holds the planning laws and caches solved tables
 by (quarter, offense margin, offense receives the second-half kickoff), in
@@ -21,6 +30,7 @@ memory and optionally on disk. A quarter's ``half`` tables are solved together.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import pickle
 from collections import OrderedDict
@@ -33,7 +43,7 @@ from football_transition.core.dataset import DEFENSE
 from football_transition.core.rules import GameState
 from football_transition.kernel.sampler import KernelParameters
 from football_transition.transition.clock import TEMPOS, EmpiricalClockPolicy
-from football_transition.transition.empirical_policy import EmpiricalPolicy
+from football_transition.transition.empirical_policy import DIST_EDGES, EmpiricalPolicy
 from football_transition.transition.step import KNEEL_SECONDS, Models
 
 from .laws import PlanningLaws
@@ -111,6 +121,24 @@ def fingerprint(params: KernelParameters, models: Models, leaf_path: Path | None
         planning += (max_to_go,)
     h.update(repr(planning).encode())
     return h.hexdigest()[:16]
+
+
+def shrink_prevent(params: KernelParameters, weight: float) -> KernelParameters:
+    """Move Prevent's mechanism, gain and sack laws ``weight`` of the way to the other calls' mean.
+
+    Mixtures of probability vectors stay probability vectors, so every law keeps its shape.
+    """
+    if not 0.0 <= weight <= 1.0:
+        raise ValueError(f"weight must lie in [0, 1], got {weight}")
+    p = DEFENSE.index("prevent")
+    others = [i for i in range(len(DEFENSE)) if i != p]
+
+    def mix(law: np.ndarray) -> np.ndarray:
+        law = np.array(law, dtype=float)
+        law[:, p] = (1 - weight) * law[:, p] + weight * law[:, others].mean(axis=1)
+        return law
+
+    return dataclasses.replace(params, mech=mix(params.mech), gain=mix(params.gain), sack=mix(params.sack))
 
 
 class Planner:
@@ -242,24 +270,33 @@ def _atomic_save(path: Path, array: np.ndarray) -> None:
 
 
 class SolverCoach:
-    def __init__(self, planner: Planner, kind: str, name: str | None = None):
+    """Plays a solved table's equilibrium mix.
+
+    With ``offense_planner``, the coach's own snaps, offense clock choices and tries come from
+    that planner's tables; its defense, defense timeouts and kickoffs from ``planner``'s.
+    """
+
+    def __init__(self, planner: Planner, kind: str, name: str | None = None,
+                 offense_planner: Planner | None = None):
         if kind not in KINDS:
             raise ValueError(f"kind must be one of {KINDS}")
         self.planner, self.kind, self.name = planner, kind, name or kind
+        self.offense_planner = offense_planner or planner
         self._last: tuple = (None, None)  # both teams query the same snap; solve it once
 
     def _receives(self, context: HalfContext, team: str) -> bool:
         return context.quarter == 2 and context.second_half_receiver == team
 
-    def _lookup(self, context: HalfContext, state: GameState):
+    def _lookup(self, context: HalfContext, state: GameState, side: Side = "defense"):
         margin = state.offense_score - state.defense_score
-        return self.planner.tables(self.kind, context.quarter, margin, self._receives(context, state.offense))
+        planner = self.offense_planner if side == "offense" else self.planner
+        return planner.tables(self.kind, context.quarter, margin, self._receives(context, state.offense))
 
     def _t(self, state: GameState) -> float:
         return min(state.seconds_remaining, self.planner.horizon)
 
     def snap(self, context: HalfContext, state: GameState, side: Side, rng: np.random.Generator) -> str:
-        game, tables = self._lookup(context, state)
+        game, tables = self._lookup(context, state, side)
         key = (id(tables), state)
         if self._last[0] != key:
             self._last = (key, game.snap_decision(tables, self._t(state), state.yardline_100, state.down,
@@ -270,7 +307,7 @@ class SolverCoach:
         return game.calls[int(rng.choice(len(game.calls), p=decision.defense))]
 
     def clock(self, context, state, side, rng) -> tuple[str, bool]:
-        game, tables = self._lookup(context, state)
+        game, tables = self._lookup(context, state, side)
         options = game.clock_options(tables, self._t(state), state.yardline_100, state.down, state.yards_to_go,
                                      state.offense_timeouts, state.defense_timeouts)
         if side == "offense":
@@ -282,7 +319,7 @@ class SolverCoach:
         return t, state.offense_timeouts, state.defense_timeouts
 
     def try_choice(self, context, state, rng) -> str:
-        cont = self.planner.continuation(self.kind, context.quarter, self._receives(context, state.offense))
+        cont = self.offense_planner.continuation(self.kind, context.quarter, self._receives(context, state.offense))
         values = cont.try_values(state.offense_score - 6 - state.defense_score)
         t, a, b = self._index(state)
         return max(values, key=lambda name: values[name][t, a, b])
@@ -292,3 +329,29 @@ class SolverCoach:
         t, a, b = self._index(state)
         onside = cont.kick_choice(state.offense_score - state.defense_score)[t, a, b]
         return "onside_kick" if onside else "kickoff"
+
+
+class ExploitCoach(SolverCoach):
+    """``half`` tables, but each snap's call is a best response to ``EmpiricalPolicy``'s call mix.
+
+    Only the current snap deviates: later snaps are still valued at equilibrium. Clock choices,
+    tries and kickoffs are ``half``'s. Against an opponent that is not the empirical coach the
+    pure calls can be exploited in turn.
+    """
+
+    def __init__(self, planner: Planner, policy: EmpiricalPolicy, name: str = "half_exploit"):
+        super().__init__(planner, "half", name)
+        self.policy = policy
+
+    def snap(self, context: HalfContext, state: GameState, side: Side, rng: np.random.Generator) -> str:
+        game, tables = self._lookup(context, state)
+        d = game.snap_decision(tables, self._t(state), state.yardline_100, state.down, state.yards_to_go,
+                               state.offense_timeouts, state.defense_timeouts)
+        down, dist = state.down - 1, int(np.searchsorted(DIST_EDGES, state.yards_to_go, side="left"))
+        if side == "offense":
+            their = self.policy.defense[down, dist][[DEFENSE.index(c) for c in game.calls]]
+            rows = d.payoff @ (their / their.sum())
+            if d.special.max() > rows.max():
+                return ACTIONS[4 + int(np.argmax(d.special))]
+            return ACTIONS[int(np.argmax(rows))]
+        return game.calls[int(np.argmin(self.policy.offense[down, dist] @ d.payoff))]

@@ -94,11 +94,14 @@
   \pgfmathsetmacro\sblo{max(#4,0.36)}%
   \pgfmathtruncatemacro\sbcut{(#4<0.36)?1:0}%
   \ifnum\sbcut=1
-    \draw[\scol,line width=1.6pt,-{Stealth[length=6pt,width=7pt]}] ({#1+\stripx{#5}},#2) -- ({#1+\stripx{\sblo}-0.05},#2);
+    \draw[\scol,line width=1.2pt,-{Stealth[length=6pt,width=7pt]}] ({#1+\stripx{#5}},#2) -- ({#1+\stripx{\sblo}-0.05},#2);
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#5}},#2-0.09) -- ++(0,0.18);
   \else
-    \draw[\scol,line width=1.6pt] ({#1+\stripx{#4}},#2) -- ({#1+\stripx{#5}},#2);
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#4}},#2) -- ({#1+\stripx{#5}},#2);
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#4}},#2-0.09) -- ++(0,0.18);
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#5}},#2-0.09) -- ++(0,0.18);
   \fi
-  \fill[\scol] ({#1+\stripx{#3}},#2) circle (2.6pt);
+  \filldraw[fill=white,draw=\scol,line width=1.1pt] ({#1+\stripx{#3}},#2) circle (1.7pt);
   \node[\scol!88!black,font=\footnotesize\bfseries,anchor=west] at ({#1+3.7},#2) {#3};}
 \newcommand{\srow}[9]{%
   \def\scol{#9}%
@@ -478,7 +481,7 @@
     \srow{-1.0}{WP possession vs Lindsey\textsuperscript{*}}{0.517}{0.509}{0.524}{0.506}{0.487}{0.526}{muted}
   \end{tikzpicture}\\[0.3em]
   \striplegend
-  \fine{Top rows: final tournament. *Earlier run, same design, different draw.}
+  \fine{Top rows: final tournament. *Earlier run on the same starting scenarios.}
   \end{card}
   \note{Lindsey solves the next snap and scores it with a win-probability leaf. It's the football version of the baseball baseline. In baseball, deeper managers beat Lindsey 0.563 to 0.571. Here, solving the whole possession gives a clear Q2 edge, and Q4 is unresolved: 0.506, and the interval covers 0.50. The two vs-empirical rows are the final tournament. The final tournament did not play possession against Lindsey, so that row is the earlier report run.
   Score 0.55 is about plus 5 points of win probability. Q2 scores modeled win probability at halftime, Q4 scores a win as 1 and a regulation tie as a half. Bars are 95\% scenario-bootstrap intervals, same seeds, both seats. They are conditional on the fitted model: they don't include model uncertainty.}
@@ -539,7 +542,7 @@
       \begin{tabular}{@{}lrrrr@{}}
         \toprule
         & \multicolumn{2}{c}{Q2} & \multicolumn{2}{c}{Q4} \\
-        & score & points & score & points \\
+        & score & net pts & score & net pts \\
         \midrule
         EPA possession & 0.531 & +1.10 & 0.546 & \textbf{+1.36} \\
         EPA one-snap & 0.527 & +0.89 & 0.517 & +0.91 \\
@@ -614,7 +617,7 @@
 
 % ================================================================ 20 attempts to beat half
 \begin{frame}{Trying to beat \coach{half}}
-  \take{Small gains against NFL habits. None beat \coach{half} head to head.}
+  \take{A small Q2 gain against NFL habits. None beat \coach{half} head to head.}
   \centering
   \begin{card}[width=0.94\textwidth]
   \centering
@@ -626,17 +629,17 @@
   \end{tikzpicture}\\[0.4em]
   \begin{minipage}{0.92\linewidth}\small
   \textbf{Exploit:} +0.8 pp over \coach{half} vs the NFL policy in Q2. Loses Q4 head to head.\\[0.15em]
-  \textbf{No Prevent:} neither side calls it. Ties \coach{half} in both quarters.\\[0.15em]
+  \textbf{No Prevent:} the variant drops the call. No clear edge over \coach{half} in either quarter.\\[0.15em]
   \textbf{RL:} one offensive RL update showed no head-to-head gain.\\[0.15em]
   \fine{+0.8 pp [+0.4, +1.2]: separate paired run, all 2024 scenarios $\times$ 12 reps.}
   \end{minipage}
   \end{card}
   \note{half\_exploit best-responds to the fitted NFL call mix. Against that policy it gains 0.8 points over half in Q2. Q4 is +1.1 [-0.0, +2.3], not resolved. Against a solving opponent it is exploitable: in the final draw it loses Q4 to half, 0.471.
   The top row is the final tournament: 100 scenarios times 4, same seed for all coaches. The +0.8 is a separate paired run, all 2024 scenarios times 12 reps, where half scored 0.542 and 0.574 vs empirical. That run's draw differs from the final tournament's, which is why half's score differs from slide 18. In the final draw the exploit edge vs empirical is only 0.004 in Q2. The no-Prevent row is its own run, 100 scenarios times 4.
-  half\_no\_prevent: neither side plans for or calls Prevent. A second variant, half\_shrunk, moves Prevent's laws halfway to the other calls: 0.503 [0.495, 0.510] in Q2 and 0.495 [0.479, 0.511] in Q4 vs half. No-Prevent ties half in every run. Shrunk ties except one full run (all scenarios times 6) where it lost Q4, 0.488 [0.480, 0.495]. The earlier 0.595 no-Prevent result was a different scenario draw.
+  half\_no\_prevent plans with three-call tables for both sides and never calls Prevent itself. Its opponent, baseline half, keeps all four calls. A second variant, half\_shrunk, moves Prevent's laws halfway to the other calls: 0.503 [0.495, 0.510] in Q2 and 0.495 [0.479, 0.511] in Q4 vs half. No-Prevent ties half in every run. Shrunk ties except one full run (all scenarios times 6) where it lost Q4, 0.488 [0.480, 0.495]. The earlier 0.595 no-Prevent result was a different scenario draw.
   half\_exploit plays the best pure call against the empirical policy's mix for that down and distance. Clock, tries and kickoffs stay half's. The Q2 gain also holds when the exploited model is fit on 2021 to 2023 and the opponent on 2024. In the final draw it scores 0.554 and 0.586 vs empirical, ties half in Q2 (0.501) and loses Q4 (0.471). That is why it stays opt-in.
   RL: one round of approximate policy iteration on top of half. Against a fixed empirical opponent, half plays every snap except one random offensive snap per game. That gives Monte Carlo returns from the full simulator, penalties included, no caps, on real 2021 to 2023 starts: 437k games, 264,170 samples. Five bagged gradient-boosted models fit the gap between the return and half's planned value. rl leaves half's call only when all five agree another call is better by more than a margin.
-  RL evaluation: 2024 held out, 150 scenarios per quarter, both seats, its own draw and seed, tables planned to 10 yards to go, so not the final tournament. The row shown is margin 0.01, 8 reps: 0.500 and 0.501. It overrides half in about 6\% of Q4 games and 1\% of Q2 games. Six margins from 0.02 down to 0 all tie half. With no margin rl overrides half in about a third of games and is slightly, not significantly, worse: Q4 0.496 [0.489, 0.503].
+  RL evaluation: 2024 held out, 150 scenarios per quarter, both seats, its own draw and seed, tables planned to 10 yards to go, so not the final tournament. The row shown is margin 0.01, 8 reps: 0.500 and 0.501. It overrides half in about 6\% of Q4 games and 1\% of Q2 games. Six runs from 0.02 down to 0 all tie half. With no margin rl overrides half in about a third of games and is slightly, not significantly, worse: Q4 0.496 [0.489, 0.503].
   What the Q model learned: half underrates its own win probability against empirical by 3.3 points, about the same for every action. The action-specific signal cuts held-out error only 3\%. Caveat: this is one improvement step against a fixed training opponent, offensive snap calls only, with its own evaluation. It does not show the planner's shortcuts cost little in general.}
 \end{frame}
 
@@ -671,7 +674,7 @@
   \vspace{-0.15cm}\begin{columns}[T]
     \begin{column}{0.5\textwidth}
       \begin{card}\centering\includegraphics[width=0.9\linewidth]{figures/prevent_usage.pdf}\\[0.2em]
-      {\footnotesize\color{kerntxt}\textbf{0.83\% of training snaps by weight. Q4 labels require a defensive lead and 25+ yards to goal.}\par}\end{card}
+      {\footnotesize\color{kerntxt}Prevent is 0.83\% of training snaps by weight. Q4 labels need a lead and 25+ yards.\par}\end{card}
     \end{column}
     \begin{column}{0.46\textwidth}
       \begin{hcard}{Share of scrimmage calls}\small
@@ -684,7 +687,7 @@
       \end{hcard}
     \end{column}
   \end{columns}
-  \note{Same 2025 run and dropback states: 2,017 of 2,098 in Q2 and 1,128 of 1,219 in Q4 where half picks a scrimmage call. NFL label rule: last 2:00, Q2 at least 35 yards to goal, Q4 at least 25 yards and the defense leads. The value is with Prevent available to both sides all half, averaged for the starting defense. It varies by state, so 0.4 is an average, not a ceiling. Near-indifferent, not advice.
+  \note{Same 2025 run and dropback states: 2,017 of 2,098 in Q2 and 1,128 of 1,219 in Q4 where half picks a scrimmage call. NFL label rule: last 2:00, Q2 at least 35 yards to goal, Q4 at least 25 yards and the defense leads. The value is with Prevent available to both sides all half, averaged for the starting defense. Both quarter averages are under 0.4 WP points, +0.15 and +0.35, and the effect varies by state. Near-indifferent, not advice.
   Ties go to Prevent, and Prevent rests on 0.83\% of training snaps: 579 of 69,545 weighted snaps, 14 of 28 cells empty.
   Usage rises as the clock runs down: Q4 final 30 s, 77\% vs 21\% in labels. In Q4 the whole-half value is +0.66 when the offense is down 4 to 8 and -0.32 when it is up 1 to 3. With the Q4 offense down 9+, Prevent was picked 90\% of the time but worth 0.1 points on zero of 196 snaps. That's a tie-break. The Prevent label comes from a clock, field and score rule, so it's confounded with late-half offense. And from the beat-half slide: no detected advantage from removing Prevent from half.}
 \end{frame}

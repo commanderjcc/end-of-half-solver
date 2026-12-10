@@ -229,8 +229,10 @@ class MCTSCoach:
                         tree[key] = (self.bandit(actions, self.exploration), self.bandit(calls, self.exploration))
                         if self.rollouts:
                             rollout = True  # expand one node per trajectory
-                        elif path:
-                            break  # the heuristic scores the new node; the root always gets a draw
+                        elif path and current == "play":
+                            # The heuristic scores the new node. The root always gets a draw, and a
+                            # running-clock dead ball plays its clock decision first: time may expire.
+                            break
                     row, col = tree[key]
                     i, pi = row.draw(rng)
                     j, pj = col.draw(rng)
@@ -289,7 +291,7 @@ class EPAMCTSCoach(MCTSCoach):
     leaf is ``EPALeaf``.
 
     Planning values are ``0.5 + points / epa.SCALE``. Rewards are the points
-    gained since the root, ``0.5 + gain / (2 * reward_points)`` clipped to
+    gained since the root, ``0.5 + gain / (2 * REWARD_POINTS)`` clipped to
     [0, 1], so Exp3 sees a usable range; the map is symmetric, so the
     defense's ``1 - reward`` remains its exact complement.
     """
@@ -300,15 +302,13 @@ class EPAMCTSCoach(MCTSCoach):
     bandit = _UCB
     default_exploration = 0.05  # about a third of a 14-point reward's typical spread
 
-    def __init__(self, planner: Planner, kernel, *, reward_points: float = 14.0, **kwargs):
-        if reward_points <= 0:
-            raise ValueError("reward_points must be positive")
-        super().__init__(planner, kernel, **kwargs)
-        self.reward_points = reward_points
+    REWARD_POINTS = 14.0
 
     def _end(self, quarter: int, margin: int, receives: bool) -> float:
-        return self._continuation(quarter, receives).end(margin)  # EPAContinuation: points, Q4 included
+        if quarter == 4:
+            return 0.5 + margin / SCALE
+        return self._continuation(quarter, receives).end(margin)
 
     def _reward(self, value: float, start: GameState) -> float:
         gain = (value - 0.5) * SCALE - (start.offense_score - start.defense_score)
-        return float(np.clip(0.5 + gain / (2 * self.reward_points), 0.0, 1.0))
+        return float(np.clip(0.5 + gain / (2 * self.REWARD_POINTS), 0.0, 1.0))

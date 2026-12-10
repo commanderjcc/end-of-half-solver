@@ -204,6 +204,22 @@ def test_epa_search_scores_new_nodes_without_rollouts(epa_coach, monkeypatch):
     np.testing.assert_allclose(result.offense.sum(), 1)
 
 
+def test_epa_search_never_scores_a_running_clock_as_a_snap(epa_coach, monkeypatch):
+    scored = []
+    value = epa_coach._value
+
+    def record(context, state, team):
+        scored.append(state)
+        return value(context, state, team)
+
+    monkeypatch.setattr(epa_coach, "_value", record)
+    start = replace(state(), seconds_remaining=30.0, offense_timeouts=1, defense_timeouts=1, down=1,
+                    yardline_100=60.0, yards_to_go=10.0)
+    epa_coach.search(HalfContext(4), start, np.random.default_rng(0))
+    running = [s for s in scored if s.phase == "scrimmage" and s.clock_restart != "snap"]
+    assert len(scored) == 1024 and not running
+
+
 def test_ucb_prefers_the_higher_mean_despite_noise():
     bandit = _UCB(("low", "high"), 0.05)
     rng = np.random.default_rng(0)

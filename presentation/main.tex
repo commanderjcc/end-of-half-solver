@@ -457,16 +457,22 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 19 improvement attempts
-\begin{frame}{Attempts to beat \coach{half}}
+\begin{frame}{Exploiting NFL call tendencies adds a point; dropping Prevent adds nothing}
   \centering
-  \vspace{2em}
-  \PENDING{one assertion title + score strip for each attempt to beat half -- improvement.md}\\[1.5em]
   \begin{tikzpicture}[x=1cm,y=1cm]
-    \stripaxes{-0.6}
-    \node[anchor=east,font=\small,pend] at (-0.2,0) {variant vs \coach{half}};
-    \node[anchor=east,font=\small,pend] at (-0.2,-0.6) {variant vs empirical};
-  \end{tikzpicture}
-  \stripnote
+    \stripaxes{-1.8}
+    \srow{0}{\textbf{half\_exploit} vs empirical}{0.550}{0.547}{0.553}{0.585}{0.572}{0.597}{accent}
+    \srow{-0.6}{half vs empirical, same run}{0.542}{0.539}{0.545}{0.574}{0.562}{0.586}{ink}
+    \srow{-1.2}{half\_no\_prevent vs half}{0.502}{0.496}{0.509}{0.494}{0.478}{0.508}{muted}
+    \srow{-1.8}{half\_shrunk vs half}{0.503}{0.495}{0.510}{0.495}{0.479}{0.511}{muted}
+  \end{tikzpicture}\\[0.7em]
+  \begin{minipage}{0.9\textwidth}\small
+    \coach{half\_exploit} best-responds to the NFL's observed call mix: \textbf{+0.8 pp} [+0.4, +1.2] over \coach{half} in Q2, a tie in Q4. Opt-in only: it can be exploited in turn.\\[0.3em]
+    \textbf{Reinforcement learning} on top of \coach{half}: \PENDING{rl result}
+  \end{minipage}
+  \src{Exploit rows: all 2024 scenarios $\times$ 12 reps; Prevent rows: 100 $\times$ 4. Bars: 95\% scenario-bootstrap CI.}
+  \note{half\_no\_prevent: neither side plans for or calls Prevent. half\_shrunk: Prevent's laws moved halfway to the other calls. Both tie half in every full run, so the earlier 0.595 no-Prevent result was a different scenario draw. half\_exploit: plays the best pure call against the empirical policy's mix for that down and distance; clock, tries and kickoffs stay half's. The Q2 gain also holds when the exploited model is fit on 2021--23 and the opponent on 2024.
+  RL: Monte Carlo Q-returns from the true simulator (penalties included) against the empirical coach, a gradient-boosted Q-hat over state and action, and a conservative switch: leave half's call only where Q-hat is confidently better.}
 \end{frame}
 
 % ---------------------------------------------------------------- 20 best coach
@@ -515,7 +521,7 @@
 \begin{frame}{Down 3 in Q4, the equilibrium drill throws short until about 1:15, then deep}
   \begin{columns}[c]
     \begin{column}{0.6\textwidth}
-      \includegraphics[width=\linewidth]{figures/drill_q4_offense.png}
+      \includegraphics[width=\linewidth]{figures/drill_q4_offense.pdf}
     \end{column}
     \begin{column}{0.37\textwidth}\small
       Q4, down 3, 1st \& 10 at own 25, timeouts 2--3: worth \textbf{30.8\%} from 2:00.\\[0.6em]
@@ -523,54 +529,53 @@
       Without Prevent the offense's plan barely moves, the defense plays balanced man, and the drill is worth \textbf{32.9\%}.
     \end{column}
   \end{columns}
-  \src{Possession-solver tables, \texttt{reports/drill\_mixtures.png}.}
+  \src{Possession-solver tables, \texttt{reports/strategy\_maps.json}. The offense call is pure at every clock shown.}
 \end{frame}
 
 % ---------------------------------------------------------------- 23 prevent
-\begin{frame}{The model loves Prevent, but Prevent rests on 0.8\% of training snaps}
+\begin{frame}{The best model calls Prevent on most snaps, yet it is worth under half a point}
   \begin{columns}[c]
-    \begin{column}{0.56\textwidth}
-      {\small Weighted Prevent training snaps by call and field position (579 total)}\\[0.3em]
-      \includegraphics[width=\linewidth]{figures/prevent_support.pdf}
-    \end{column}
-    \begin{column}{0.42\textwidth}
-      \small
-      Equilibrium defenses call Prevent almost every two-minute snap.\\[0.5em]
-      Only 36 weighted runs support the run-vs-Prevent cells; 14 offense $\times$ field cells are empty. Prevent is also confounded with late-half offense.\\[0.5em]
-      Removing Prevent from the solver keeps the gain: 0.542 (Q2), 0.595 (Q4) vs empirical.\\[0.5em]
-      \PENDING{Prevent insight from best model -- insights.md, reports/insights/}
-    \end{column}
-  \end{columns}
-  \src{Defensive mixtures mean ``what the model's Prevent estimate implies'', not advice.}
-\end{frame}
-
-% ---------------------------------------------------------------- 24 passing & behaviour
-\begin{frame}{Equilibrium coaches throw more, spike, and go for two}
-  \begin{columns}[c]
-    \begin{column}{0.58\textwidth}
-      \centering\small
-      decisions per team-half\\[0.3em]
-      \begin{tabular}{@{}lrrrr@{}}
-        \toprule
-        & \multicolumn{2}{c}{Q2} & \multicolumn{2}{c}{Q4} \\
-        & real & solver & real & solver \\
-        \midrule
-        screens & 0.17 & \textbf{0.93} & 0.17 & 0.21 \\
-        deep passes & 0.73 & 1.01 & 0.64 & \textbf{1.22} \\
-        runs & 1.45 & 1.09 & 1.22 & 1.04 \\
-        spikes & 0 & 0.29 & 0 & 0.17 \\
-        hurry-up dead balls & 0.68 & 1.12 & 0.71 & 0.73 \\
-        two-point tries & 0 & 0.13 & 0 & 0.09 \\
-        \bottomrule
-      \end{tabular}
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\linewidth]{figures/prevent_usage.pdf}
     \end{column}
     \begin{column}{0.38\textwidth}
       \small
-      Robust across priors and labelings: a deep pass gains 10+ yards against Prevent at midfield more often than a short pass.\\[0.6em]
-      \PENDING{passing-efficiency insight and figure from best model -- insights.md, reports/insights/}
+      \textbf{59.6\%} of Q2 and \textbf{68.2\%} of Q4 snaps, vs 3.2\% and 5.6\% in NFL labels.\\[0.6em]
+      Prevent for both teams all half is worth the defense only \textbf{+0.15} (Q2) and \textbf{+0.35} (Q4) WP points.\\[0.6em]
+      Ties go to Prevent; it rests on 0.83\% of training snaps.\\[0.6em]
+      {\color{accent}Prevent is near-indifferent, not advice.}
     \end{column}
   \end{columns}
-  \src{Possession solver vs empirical, 2024 tournament. The empirical coach has no spike, two-point or onside actions.}
+  \src{\coach{half} on 2025 run/dropback states (2,098 Q2, 1,219 Q4). Prevent support: 579 of 69,545 weighted snaps; 14 of 28 cells empty.}
+  \note{Usage rises as the clock runs down: Q4 final 30 s, 77\% vs 21\% in labels. In Q4 the whole-half value is +0.66 when the offense is down 4--8 and -0.32 when it is up 1--3. With the Q4 offense down 9+, Prevent was picked 90\% of the time but worth 0.1 points on zero of 196 snaps -- a tie-break. The Prevent label comes from a clock/field/score rule, so it is confounded with late-half offense. Frame 19: removing Prevent from half changes nothing.}
+\end{frame}
+
+% ---------------------------------------------------------------- 24 passing
+\begin{frame}{Against Prevent, screens keep drives alive; deep passes trade sacks for big plays}
+  \begin{columns}[c]
+    \begin{column}{0.52\textwidth}
+      \centering\small
+      fitted kernel vs Prevent, 1st \& 10 at own 25\\[0.3em]
+      \begin{tabular}{@{}lrrr@{}}
+        \toprule
+        per call & screen & short & deep \\
+        \midrule
+        yards & 6.2 & 6.4 & 6.6 \\
+        gain 20+ & 6.3\% & 5.6\% & \textcolor{accent}{\textbf{16.1\%}} \\
+        sack & 0.1\% & 0.8\% & \textcolor{accent}{\textbf{15.4\%}} \\
+        turnover & \textbf{2.0\%} & 3.4\% & 4.6\% \\
+        incomplete or OOB & \textbf{30\%} & 50\% & 48\% \\
+        \bottomrule
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.44\textwidth}
+      \small
+      \textbf{Q2, 1:30--1:01 left}: \coach{half} calls screens on 26\% of snaps; NFL labels 4\%. Fewer incompletions and turnovers than a short pass, for similar yards.\\[0.8em]
+      \textbf{Q4, down 9+}: \coach{half} throws deep on 88\% of snaps; NFL labels 31\%. Down 3, it starts short and goes deep near 1:00.
+    \end{column}
+  \end{columns}
+  \src{\texttt{reports/insights/summary.json}. Yards exclude turnover returns. The screen-vs-Prevent cell rests on 13 weighted training snaps; play shares use soft labels.}
+  \note{Deep beating short for 10+ yards against Prevent holds across priors and labelings (poster). Other equilibrium habits from the possession tournament: spikes (0.29 per Q2 half, 0.17 Q4) and two-point tries (0.13, 0.09) that real coaches' empirical policy never makes. Under half, going for two when up 1 after a late TD from down 5 is worth +8.3 WP points over the PAT (possession solver: -9.4), because a conversion forces a field goal just to tie.}
 \end{frame}
 
 % ---------------------------------------------------------------- 25 takeaways
@@ -582,7 +587,7 @@
       \begin{itemize}
         \item Equilibrium play beats replayed NFL behavior by 4--8 pp under the model.
         \item Planning the opponent's possession beats a learned leaf; search and EPA do not.
-        \item The offense's plan is robust; the defense's plan is mostly the Prevent estimate.
+        \item Exploiting real coaches adds about 1 pp more; removing Prevent changes nothing.
       \end{itemize}
     \end{column}
     \begin{column}{0.48\textwidth}

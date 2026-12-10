@@ -2,13 +2,14 @@
 
 Frame numbers match the page numbers in `main.pdf`. Abbreviations:
 
-- **R** = `reports/README.md` in this repo (main at c61d96e).
+- **R** = `reports/README.md` in this repo (main at 60845a5).
 - **PR #n** = description of `commanderjcc/end-of-half-solver` PR #n (`gh pr view n`).
 - **M** = `/home/t3vm/eoh-deck-notes/modeling.md`, which cites football-mdp files. **P** = football-mdp poster (`/home/t3vm/eoh-deck-notes/papers/football-mdp-poster.pdf`).
 - **B** = Melville, Mott, Archibald, Grimsman, SSAC 2025 (`papers/melville2025-extensive-baseball.pdf`). **MT** = Mott, Bradshaw, Grimsman, Archibald, arXiv:2511.17733 (`papers/mott2025-matchup-models.pdf`).
 - **BT** = `/home/t3vm/eoh-deck-notes/baseball-and-transfer.md`.
+- **I** = `reports/insights/summary.json` (PR #19); prose in `/home/t3vm/eoh-deck-notes/insights.md`. **IMP** = `/home/t3vm/eoh-deck-notes/improvement.md` and R "Trying to beat the half solver" (PR #20).
 
-Figures copied from football-mdp come from `poster/figures/*.pdf` at football-mdp commit `8477d55` (2026-12-07). `figures/drill_q4_offense.png` is the top-left panel of `reports/drill_mixtures.png`.
+Figures copied from football-mdp come from `poster/figures/*.pdf` at football-mdp commit `8477d55` (2026-12-07). `figures/drill_q4_offense.pdf` and `figures/prevent_usage.pdf` are drawn by `figures/make_figures.py` from `reports/strategy_maps.json` and I (no solving; `uv run --no-project --with matplotlib python presentation/figures/make_figures.py`).
 
 | Frame | Claim / number | Source |
 |---|---|---|
@@ -40,18 +41,25 @@ Figures copied from football-mdp come from `poster/figures/*.pdf` at football-md
 | 17 | MCTS (256 sims) vs empirical 0.470 [0.457, 0.484] / 0.438 [0.391, 0.478]; vs possession 0.424 [0.408, 0.439] / 0.375 [0.322, 0.422] | PR #12 |
 | 17 | MCTS-EPA (512 sims) vs empirical 0.504 [0.488, 0.520] / 0.503 [0.459, 0.547]; vs WP possession 0.483 (no CI) / 0.403 [0.356, 0.447] | PR #17 |
 | 18 | EPA possession 0.538 / +1.18, 0.524 / +1.15; EPA one-snap 0.531 / +1.06, 0.526 / +0.87; WP possession 0.540 / +1.09, 0.566 / +0.28; Lindsey vs EPA one-snap Q4 0.533, −1.24 points | PR #14 |
-| 19 | `\PENDING` attempts to beat `half` | improvement.md (not yet written) |
+| 19 | `half_exploit` vs empirical 0.550 [0.547, 0.553] / 0.585 [0.572, 0.597]; `half` same run 0.542 [0.539, 0.545] / 0.574 [0.562, 0.586] (all 2024 scenarios × 12 reps, seed 13) | IMP headline; R `tournament-exploit-12reps/` |
+| 19 | `half_no_prevent` vs `half` 0.502 [0.496, 0.509] / 0.494 [0.478, 0.508]; `half_shrunk` vs `half` 0.503 [0.495, 0.510] / 0.495 [0.479, 0.511] (100 × 4, yards to go ≤ 20) | IMP Idea 1 table; R `tournament-variants/` |
+| 19 | Exploit gain over `half` vs empirical: Q2 +0.008 [+0.004, +0.012], Q4 +0.011 [−0.000, +0.023] (tie); ties `half` head to head; opt-in because exploitable | IMP Idea 2 table (12-rep row) and verdict |
+| 19 | RL row (approximate policy iteration on `half`) `\PENDING{rl result}` | arrives ~05:00 |
+| 19 notes | Shrunk = Prevent laws moved 50% toward the other calls; 0.595 was a different draw; Q2 gain holds with exploit fit 2021–23 / opponent 2024 | IMP |
 | 20 | `half` vs empirical 0.543 [0.535, 0.550] / 0.578 [0.556, 0.602]; `half` vs possession 0.509 [0.502, 0.515] / 0.491 [0.479, 0.503]; other rows as frame 15 | PR #13; R |
 | 20 | `\PENDING` final round-robin | final-tournament.md |
 | 21 | 13% (Q4) vs 46% (Q2) first-snap disagreement; 1.3 pp mean value gap; 254 scenarios, 12 reps, 6,096 games, 0.507 [0.501, 0.512]; self-play −0.026 ± 0.030; +0.002 diluted, ±0.012 | PR #13 |
-| 22 | Down 3, 1st & 10 own 25, timeouts 2–3: short until ~1:15 then deep; 30.8%; no-Prevent 32.9%, balanced man | R "Two-minute drill"; `reports/drill_mixtures.png` |
-| 23 | 579 weighted Prevent snaps (0.83%); 36 weighted runs; 14 empty cells | M §2; P "Prevent Coverage"; figure `prevent_support.pdf` |
-| 23 | No-Prevent solver vs empirical 0.542 / 0.595 | R "Tournament" table |
-| 23 | `\PENDING` Prevent insight | insights.md, reports/insights/ (not yet written) |
-| 24 | Decisions per team-half table | R "Decisions per half in the tournament" |
-| 24 | Deep beats short for 10+ yards vs Prevent at midfield under all priors/labels | P "Model Priors" |
-| 24 | `\PENDING` passing-efficiency insight | insights.md, reports/insights/ |
-| 25 | Takeaways restate frames 3, 15–23; next steps from R "Not tested here" and P "Conclusions" | R; P |
+| 22 | Down 3, 1st & 10 own 25, timeouts 2–3: pure short through 1:15, pure deep from 1:10; 30.8% (0.3078); no-Prevent 32.9% (0.3287), balanced man | R "Two-minute drill"; `reports/strategy_maps.json` `drill_q4_down3`, `drill_q4_down3_no_prevent`; figure `drill_q4_offense.pdf` |
+| 23 | Prevent share by clock bin, `half` vs NFL labels on matched states (figure) | I `Q2`/`Q4` → `clock_bin` → `half_prevent`, `matched_observed_prevent`; figure `prevent_usage.pdf` |
+| 23 | 59.6% vs 3.2% (Q2), 68.2% vs 5.6% (Q4); 2,098 Q2 and 1,219 Q4 states (2025) | I `Q2.all`, `Q4.all` (`half_prevent`, `matched_observed_prevent`, `n`) |
+| 23 | Whole-half value of Prevent to the defense +0.15 (Q2) / +0.35 (Q4) WP points | I `whole_half_defense_wp_gain` 0.00145 / 0.00354 |
+| 23 | Ties go to Prevent; 579 of 69,545 weighted snaps (0.83%); 14 of 28 cells empty | insights.md item 1; I `prevent_support` |
+| 23 notes | Q4 final 30 s 77% vs 21%; +0.66 down 4–8, −0.32 up 1–3; down 9+ 90% Prevent, 0.1-point gain on 0 of 196 snaps | insights.md items 1–2 |
+| 24 | Kernel vs Prevent, own 25: yards 6.24/6.41/6.65, 20+ 6.3/5.6/16.1%, sack 0.14/0.82/15.4%, turnover 2.0/3.4/4.6%, incomplete-or-OOB 30.4/50.5/47.6% (screen/short/deep) | I `kernel_own_25` (`*.prevent`) |
+| 24 | Q2 61–90 s screens 26.4% vs 3.8%; Q4 down 9+ deep 88.0% vs 31.3%; down 3 short at 2:00/1:30, deep at 1:00 | I `Q2.clock_bin["61–90 s"]`, `Q4.margin_bin["Down 9+"]` mixes; `first_and_ten_own_25_timeouts_2_3["Q4 -3"]` |
+| 24 | Screen-vs-Prevent cell rests on 13 weighted snaps | insights.md item 3 |
+| 24 notes | Spikes / two-point tries per half; two-point +8.33 under `half` vs −9.41 under `possession`; deep beats short for 10+ vs Prevent under all priors | R "Decisions per half in the tournament"; insights.md item 5; P "Model Priors" |
+| 25 | Takeaways restate frames 3, 15–23 (third bullet: frame 19); next steps from R "Not tested here" and P "Conclusions" | R; P |
 | 25 | `\PENDING` final next step | improvement.md / final-tournament.md |
 
 ## Known gaps for the filling agent and the council
@@ -59,4 +67,3 @@ Figures copied from football-mdp come from `poster/figures/*.pdf` at football-md
 - Frame 3 uses the PR #13 `half` numbers until the final round-robin lands.
 - The PR #13 tournament and the report's `possession`/`Lindsey` rows are separate runs (both 100 scenarios × 4 reps, 2024 situations). Frame 20 shows them on one strip. Replace them with one round-robin when final-tournament.md exists.
 - MCTS and MCTS-EPA rows are `--quick` runs (40 scenarios × 2 reps, planner yards-to-go capped at 10 for the possession opponent). Their CIs are wider and they are not directly comparable to the full runs.
-- The drill figure keeps the report's palette; redraw it in the deck palette if time allows.

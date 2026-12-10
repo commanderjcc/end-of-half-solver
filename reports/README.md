@@ -234,9 +234,9 @@ Every interval covers 0.500 except shrunk Q4 in one run, which is a loss. Agains
 | all scenarios × 6, ≤ 10, opponent model = exploited model | +0.007 [+0.001, +0.013] | +0.015 [+0.001, +0.029] | 0.500 / 0.497 (tie) |
 | same, opponent fit on 2024, exploit fit on 2021–23 | +0.007 [+0.001, +0.013] | +0.009 [−0.005, +0.023] | — |
 | all scenarios × 4, ≤ 20, new seed | +0.003 [−0.004, +0.010] | +0.011 [−0.009, +0.030] | 0.496 [0.492, 0.501] / 0.502 [0.492, 0.512] |
-| all scenarios × 12, ≤ 20, new seed | TBD12Q2 | TBD12Q4 | — |
+| all scenarios × 12, ≤ 20, new seed | **+0.008 [+0.004, +0.012]** | +0.011 [−0.000, +0.023] | — |
 
-TBD12VERDICT
+In the 12-rep run `half_exploit` scores 0.550 [0.547, 0.553] in Q2 and 0.585 [0.572, 0.597] in Q4 against `empirical`; `half` scores 0.542 [0.539, 0.545] and 0.574 [0.562, 0.586]. **Verdict:** against real-coach behaviour, exploiting the observed call mix adds about 0.8 points in Q2. That gain holds at full fidelity and when the exploited model is fit on earlier seasons than the opponent. In Q4 the gain is about 1 point in every run, but its interval touches zero. Head to head, `half_exploit` ties `half`. A coach that knows the opponent can still be exploited in turn, so it stays opt-in. Against real coaches it is the best coach measured here. As an opponent-agnostic equilibrium coach, `half` remains the best.
 
 **3. Not tried.** Planning with penalties folded into the laws needs penalty yardage, down and clock laws for each call. It did not fit the time box. The other known approximations (yards-to-go cap, margin cap, Q2 halftime leaf) had no cheap test with a clear expected gain.
 

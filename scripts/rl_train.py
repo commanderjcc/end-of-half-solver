@@ -2,9 +2,9 @@
 
 uv run python scripts/rl_train.py data/rl/*.npz --out data/rl/q.joblib
 
-Start states are split by scenario: models fit on 80% are scored on the rest
-(squared error against the plan shifted by its mean bias, and the bias per action),
-then the final model is refit on everything.
+Samples are split by shard and scenario. Models fit on 80% of these groups are
+scored on the rest, which can contain start states seen in another shard. Then
+the final model is refit on everything.
 """
 from __future__ import annotations
 

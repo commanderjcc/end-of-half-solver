@@ -12,7 +12,9 @@
 
 ## What the Q model learned (`q_model.json`)
 
-Held-out start states (20% of scenarios):
+Validation held out 20% of shard–scenario groups. Both collection shards
+sampled the same start-state pool, so a start state can occur in both the fit
+and validation groups. The 2024 evaluation below uses a separate season.
 
 | | Mean squared error |
 | --- | --- |
@@ -54,10 +56,20 @@ In only the games where `rl` deviated (8 reps), it scored 0.522 [0.504, 0.540] i
 
 ## Reproduce (BYU ORC, account dg77)
 
+Use the archived `data/rl/q.joblib` from the ORC directory below to replay
+the reported evaluation. To train a fresh model, submit both collectors and
+wait for both Slurm jobs to complete before fitting. Collection stops by wall
+time, so fresh shards can differ from the archived `shard1.npz` and `shard2.npz`.
+
 ```sh
 sbatch scripts/rl_collect.sbatch --minutes 110 --seed 1 --max-to-go 10 --out data/rl/shard1.npz
 sbatch scripts/rl_collect.sbatch --minutes 110 --seed 2 --max-to-go 10 --out data/rl/shard2.npz
-.venv/bin/python scripts/rl_train.py data/rl/shard1.npz data/rl/shard2.npz --out data/rl/q.joblib
+# After both collectors complete, fit a fresh model on a CPU allocation.
+srun --account=dg77 --nodes=1 --ntasks=1 --cpus-per-task=1 --mem=8G --time=01:00:00 \
+    .venv/bin/python scripts/rl_train.py data/rl/shard1.npz data/rl/shard2.npz --out data/rl/q.joblib
+```
+
+```sh
 sbatch scripts/tournament.sbatch --season 2024 --scenarios 150 --reps 8 --max-to-go 10 \
     --rl-model data/rl/q.joblib --rl-margin 0.01 --pairs "rl|half,rl|empirical,half|empirical" \
     --output reports/rl/margin-0.01

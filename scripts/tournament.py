@@ -132,8 +132,8 @@ def _init(args: dict) -> None:
         coaches["epa-possession"] = SolverCoach(epa_planner, "possession", "epa-possession")
         coaches["mcts-epa"] = EPAMCTSCoach(epa_planner, kernel, simulations=args["mcts_simulations"],
                                            max_depth=args["mcts_depth"])
-    if args.get("rl_model"):
-        coaches["rl"] = RLCoach(coaches["half"], QModel.load(args["rl_model"], args.get("rl_margin")))
+    if (rl_model := args.get("rl_model")) is not None:
+        coaches["rl"] = RLCoach(coaches["half"], rl_model)
     _W.update(kernel=kernel, models=models, planner=planner, planners=planners, coaches=coaches)
 
 
@@ -177,10 +177,13 @@ def _play(task: dict) -> dict:
                        rng=np.random.default_rng(task["seed"]),
                        end_value=lambda m: planner.end_value(context.quarter, m, receives_a))
     actions = {f"{'A' if team == a else 'B'}:{name}": n for (team, name), n in result.actions.items()}
-    return {**{k: task[k] for k in ("scenario_id", "pair", "seat", "rep", "seed", "a", "b")},
-            "quarter": int(row.qtr), "start_margin": int(row.margin), "utility_a": result.utility,
-            "final_margin_a": result.margin, "plays": result.plays, "status": result.status, "actions": actions,
-            "seconds": time.time() - started, "rl_deviations": (rl.deviations - deviations) if rl else 0}
+    record = {**{k: task[k] for k in ("scenario_id", "pair", "seat", "rep", "seed", "a", "b")},
+              "quarter": int(row.qtr), "start_margin": int(row.margin), "utility_a": result.utility,
+              "final_margin_a": result.margin, "plays": result.plays, "status": result.status, "actions": actions,
+              "seconds": time.time() - started}
+    if "rl" in w["coaches"]:
+        record["rl_deviations"] = rl.deviations - deviations if rl else 0
+    return record
 
 
 def summarize(records: pd.DataFrame, n_boot: int = 2000, seed: int = 0) -> list[dict]:
@@ -254,6 +257,14 @@ def main() -> None:
         parser.error("--prevent-shrink must lie in [0, 1]")
     if args.no_prevent and names & VARIANTS:
         parser.error("--no-prevent changes what the half_* variants mean; run them without it")
+    rl_model = None
+    if "rl" in names:
+        if args.rl_model is None:
+            parser.error("the rl coach needs --rl-model (fit it with scripts/rl_train.py)")
+        try:
+            rl_model = QModel.load(args.rl_model, args.rl_margin)
+        except OSError as error:
+            parser.error(f"cannot read --rl-model {args.rl_model}: {error.strerror}")
 
     pool = scenarios(args.raw_root, args.season)
     rng = np.random.default_rng(args.seed)
@@ -281,11 +292,9 @@ def main() -> None:
     epa = any("epa" in k for k in kinds)
     if epa and not args.ep.exists():
         parser.error(f"{args.ep} is missing; fit it with scripts/fit_expected_points.py")
-    if "rl" in kinds and args.rl_model is None:
-        parser.error("the rl coach needs --rl-model (fit it with scripts/rl_train.py)")
     init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "ep", "cache_dir", "dataset", "raw_root", "season",
                                           "no_prevent", "max_to_go", "mcts_simulations", "mcts_depth", "prevent_shrink",
-                                          "empirical_seasons", "exploit_seasons", "rl_model", "rl_margin")} | {"epa": epa}
+                                          "empirical_seasons", "exploit_seasons")} | {"epa": epa, "rl_model": rl_model}
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []

@@ -22,7 +22,12 @@ Held-out start states (20% of scenarios):
 
 `half` underrates its own win probability against `empirical` by 3.3 points, and by about the same amount for every action (2.7–4.8). That is expected: it plans against an equilibrium opponent, and the replayed coaches are weaker. The action-specific signal beyond that shift cuts squared error by only 3%.
 
-## Tournament (2024, held out, quick tables, both seats, paired bootstrap 95% CIs)
+## Separate RL evaluation (2024, held out, both seats, paired bootstrap 95% CIs)
+
+This evaluation drew 150 scenarios per quarter, assigned game seeds separately
+for each matchup, and used quick planning tables (max-to-go 10). The [final
+tournament](../tournament-final/README.md) used a single shared scenario draw,
+paired seeds across matchups, and max-to-go 20.
 
 `rl` vs `half` and `rl` vs `empirical`, 150 scenarios per quarter:
 

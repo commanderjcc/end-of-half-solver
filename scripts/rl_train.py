@@ -3,7 +3,7 @@
 uv run python scripts/rl_train.py data/rl/*.npz --out data/rl/q.joblib
 
 Start states are split by scenario: models fit on 80% are scored on the rest
-(R^2 of the residual, and how much the learned greedy action is estimated to gain),
+(squared error against the plan shifted by its mean bias, and the bias per action),
 then the final model is refit on everything.
 """
 from __future__ import annotations
@@ -48,7 +48,9 @@ def main() -> None:
     report = {"samples": len(u), "test_samples": int(test.sum()),
               "plan_mse": float(np.mean(resid ** 2)), "model_mse": float(np.mean((u[test] - q) ** 2)),
               "plan_bias": float(np.mean(resid))}
-    report["r2_of_residual"] = 1 - report["model_mse"] / float(np.var(u[test] - q_plan[test].mean()) or 1)
+    # The fair baseline shifts the plan by its mean bias: a constant shift never changes a decision.
+    report["debiased_plan_mse"] = float(np.var(resid))
+    report["mse_reduction_vs_debiased_plan"] = 1 - report["model_mse"] / report["debiased_plan_mse"]
     action = x[:, FEATURES.index("action")].astype(int)
     report["by_action"] = {ACTIONS[a]: {"n": int((action[test] == a).sum()),
                                         "mean_u_minus_plan": float(np.mean(resid[action[test] == a])),

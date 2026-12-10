@@ -1,0 +1,74 @@
+{
+ "season": 2024,
+ "scenarios_per_quarter": 150,
+ "reps": 8,
+ "max_to_go": 10,
+ "seconds": 538,
+ "solver_defense_calls": "all four",
+ "seed": 2026,
+ "scenario_pool": {
+  "2": 240,
+  "4": 193
+ },
+ "status": {
+  "complete": 9600
+ },
+ "results": [
+  {
+   "pair": "rl|empirical",
+   "x": "rl",
+   "y": "empirical",
+   "quarter": 2,
+   "scenarios": 150,
+   "games": 2400,
+   "x_score": 0.5412282278634205,
+   "ci95": [
+    0.5367328915213124,
+    0.5456170335959536
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "rl|empirical",
+   "x": "rl",
+   "y": "empirical",
+   "quarter": 4,
+   "scenarios": 150,
+   "games": 2400,
+   "x_score": 0.5897916666666667,
+   "ci95": [
+    0.5729166666666666,
+    0.6070885416666666
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "rl|half",
+   "x": "rl",
+   "y": "half",
+   "quarter": 2,
+   "scenarios": 150,
+   "games": 2400,
+   "x_score": 0.501276482605376,
+   "ci95": [
+    0.500243442690811,
+    0.502368315186315
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "rl|half",
+   "x": "rl",
+   "y": "half",
+   "quarter": 4,
+   "scenarios": 150,
+   "games": 2400,
+   "x_score": 0.5029166666666667,
+   "ci95": [
+    0.49541666666666667,
+    0.5102135416666667
+   ],
+   "dropped_games": 0
+  }
+ ]
+}

@@ -7,13 +7,16 @@
 - ``SolverCoach("lindsey")``: one-snap lookahead with the leaf as the frontier.
 - ``SolverCoach("possession")``: exact backward induction over the current
   possession (the pseudo-full-game analogue).
-- ``epa`` and ``epa-possession``: the same two solvers planning with expected points
-  instead of win probability (``epa.py``), so each maximizes EPA.
+- ``SolverCoach("half")``: exact backward induction over the rest of the half.
+  The opponent's next possession is solved too, instead of scored by the leaf
+  (the full-game analogue).
+- ``epa`` and ``epa-possession``: the one-snap and possession solvers planning with
+  expected points (``epa.py``), so each maximizes EPA.
 
 Solver coaches play mixed equilibrium strategies; they do not model or exploit
 the opponent. A ``Planner`` holds the planning laws and caches solved tables
 by (quarter, offense margin, offense receives the second-half kickoff), in
-memory and optionally on disk.
+memory and optionally on disk. A quarter's ``half`` tables are solved together.
 """
 
 from __future__ import annotations
@@ -35,10 +38,10 @@ from football_transition.transition.step import KNEEL_SECONDS, Models
 
 from .laws import PlanningLaws
 from .play import HalfContext, Side
-from .possession import ACTIONS, KNEEL_SAFE_YARDLINE, PossessionGame, Tables
+from .possession import ACTIONS, KNEEL_SAFE_YARDLINE, Continuation, HalfGame, PossessionGame, Tables
 from .value import Leaf
 
-KINDS = ("lindsey", "possession")
+KINDS = ("lindsey", "possession", "half")
 KNEEL_RUNOFF = 40.0  # game-clock seconds the runoff after a kneel drains, roughly
 
 
@@ -137,6 +140,7 @@ class Planner:
         self._laws: dict[int, PlanningLaws] = {}
         self._games: OrderedDict[tuple, PossessionGame] = OrderedDict()
         self._tables: OrderedDict[tuple, Tables] = OrderedDict()
+        self._halves: dict[int, HalfGame] = {}
 
     def laws(self, quarter: int) -> PlanningLaws:
         if quarter not in self._laws:
@@ -164,8 +168,46 @@ class Planner:
                 self._games.popitem(last=False)
         return self._games[key]
 
+    def half(self, quarter: int) -> HalfGame:
+        """Every margin's tables for one quarter, solved together (or read from the cache)."""
+        if quarter in self._halves:
+            return self._halves[quarter]
+        laws, cap = self.laws(quarter), self.margin_cap[quarter]
+        keys = [(m, r) for m in range(-cap, cap + 1) for r in ((False, True) if quarter == 2 else (False,))]
+        paths = {k: self.cache_dir / f"half_q{quarter}_c{cap}_m{k[0]}_r{int(k[1])}.npy" for k in keys} \
+            if self.cache_dir else None
+        if paths is None or not all(p.exists() for p in paths.values()):
+            half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls)
+            tables = half.solve()
+            if paths is None:
+                self._halves[quarter] = half
+                return half
+            for k, path in paths.items():
+                _atomic_save(path, tables[k].snap.astype(np.float16))
+            del half, tables
+        # Read back from disk so every process plans with the same (half-precision) values.
+        half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls,
+                        snaps={k: np.load(p, mmap_mode="r") for k, p in paths.items()})
+        self._halves[quarter] = half
+        return half
+
+    def continuation(self, kind: str, quarter: int, receives: bool) -> Continuation:
+        """Possession-end values (tries, kickoffs) as the coach of ``kind`` plans them."""
+        if kind == "half":
+            return self.half(quarter).continuation(receives)
+        return self.game(quarter, 0, receives).cont
+
     def tables(self, kind: str, quarter: int, margin: int, receives: bool) -> tuple[PossessionGame, Tables]:
         key = (kind, *self.key(quarter, margin, receives))
+        if kind == "half":
+            half = self.half(quarter)
+            game = half.games[half.key(margin, receives)]
+            if key not in self._tables:
+                self._tables[key] = game.from_snap(half.snaps[half.key(margin, receives)], solved=True)
+                while len(self._tables) > self.keep:
+                    self._tables.popitem(last=False)
+            self._tables.move_to_end(key)
+            return game, self._tables[key]
         game = self.game(quarter, margin, receives)
         if key in self._tables:
             self._tables.move_to_end(key)
@@ -240,13 +282,13 @@ class SolverCoach:
         return t, state.offense_timeouts, state.defense_timeouts
 
     def try_choice(self, context, state, rng) -> str:
-        game = self.planner.game(context.quarter, 0, self._receives(context, state.offense))
-        values = game.cont.try_values(state.offense_score - 6 - state.defense_score)
+        cont = self.planner.continuation(self.kind, context.quarter, self._receives(context, state.offense))
+        values = cont.try_values(state.offense_score - 6 - state.defense_score)
         t, a, b = self._index(state)
         return max(values, key=lambda name: values[name][t, a, b])
 
     def kickoff_choice(self, context, state, rng) -> str:
-        game = self.planner.game(context.quarter, 0, self._receives(context, state.offense))
+        cont = self.planner.continuation(self.kind, context.quarter, self._receives(context, state.offense))
         t, a, b = self._index(state)
-        onside = game.cont.kick_choice(state.offense_score - state.defense_score)[t, a, b]
+        onside = cont.kick_choice(state.offense_score - state.defense_score)[t, a, b]
         return "onside_kick" if onside else "kickoff"

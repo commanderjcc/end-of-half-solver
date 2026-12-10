@@ -9,7 +9,7 @@ means X outperformed Y from identical situations. ``x_points`` is the same
 comparison in net points scored over the rest of the half:
 ½[Δ_A(X as A) - Δ_A(Y as A)], where Δ_A is the change in team A's margin.
 
-Coaches: empirical, lindsey, possession, the expected-points coaches epa
+Coaches: empirical, lindsey, possession, half, the expected-points coaches epa
 and epa-possession (``end_of_half.epa``; fit their model with
 ``scripts/fit_expected_points.py``), and the tree-search coaches mcts and
 mcts-epa (``end_of_half.mcts``).
@@ -36,7 +36,7 @@ from football_transition.transition import Models
 from football_transition.transition.clock import EmpiricalClockPolicy
 from football_transition.transition.empirical_policy import EmpiricalPolicy
 
-from end_of_half.coaches import PLANNING_SOURCES, EmpiricalCoach, Planner, SolverCoach
+from end_of_half.coaches import KINDS, PLANNING_SOURCES, EmpiricalCoach, Planner, SolverCoach
 from end_of_half.epa import DEFAULT_PATH as EP_PATH
 from end_of_half.epa import EPA_MARGIN_CAP, EPAGame, EPALeaf, ExpectedPoints
 from end_of_half.mcts import EPAMCTSCoach, MCTSCoach
@@ -51,7 +51,7 @@ MARGIN_LIMIT = {2: 14, 4: 16}
 # Tables each worker keeps in memory (~120 MB each at max_to_go 20). A game needs one per
 # solver kind and offense margin; with 2, workers rebuilt tables and games at most snaps.
 KEEP_TABLES = 8
-SOLVERS = {"lindsey", "possession", "epa", "epa-possession"}  # coaches that read pre-solved tables
+SOLVERS = set(KINDS) | {"epa", "epa-possession"}  # coaches that read pre-solved tables
 COACHES = SOLVERS | {"empirical", "mcts", "mcts-epa"}
 _W: dict = {}
 
@@ -90,7 +90,7 @@ def _init(args: dict) -> None:
                       defense_calls=calls, keep=KEEP_TABLES, max_to_go=args["max_to_go"])
     policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], tuple(range(2021, args["season"])))
     coaches = {"empirical": EmpiricalCoach(policy, EmpiricalClockPolicy(models.clock)),
-               "lindsey": SolverCoach(planner, "lindsey"), "possession": SolverCoach(planner, "possession"),
+               **{kind: SolverCoach(planner, kind) for kind in KINDS},
                "mcts": MCTSCoach(planner, kernel, simulations=args["mcts_simulations"],
                                  max_depth=args["mcts_depth"])}
     if args["epa"]:
@@ -113,12 +113,16 @@ def _solve(key: tuple) -> tuple:
 
 
 def planning_keys(caps: dict[str, dict[int, int]]) -> list[tuple]:
-    """Every (coach, quarter, margin, receives) a solver coach can query; margins beyond its cap are clamped."""
-    caps = {k: cap for k, cap in caps.items() if k in SOLVERS}  # MCTS searches only when a decision is queried.
+    """Every (coach, quarter, margin, receives) key to pre-solve, clamped to the coach's cap.
+
+    One ``half`` key per quarter solves all of that quarter's margins together; those go first.
+    """
+    halves = [("half", q, 0, False) for q in (2, 4) if "half" in caps]
+    caps = {k: cap for k, cap in caps.items() if k in SOLVERS and k != "half"}
     keys = [(k, 4, m, False) for k, cap in sorted(caps.items()) for m in range(-cap[4], cap[4] + 1)]
     keys += [(k, 2, m, r) for k, cap in sorted(caps.items()) for m in range(-cap[2], cap[2] + 1)
              for r in (False, True)]
-    return sorted(keys, key=lambda key: (abs(key[2]), key))
+    return halves + sorted(keys, key=lambda key: (abs(key[2]), key))
 
 
 def _play(task: dict) -> dict:

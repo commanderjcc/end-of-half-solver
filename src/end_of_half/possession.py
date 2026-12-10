@@ -51,34 +51,70 @@ class Continuation:
     ``A`` and ``B`` are O's and the opponent's timeouts; ``t`` is the clock after the
     play that ended the possession. Choices made at possession ends are optimized:
     the scoring team's try, and the kicking team's onside or regular kickoff.
-    Kick-return and kick-coverage scores (well under 1% of kicks) are scored by the
-    leaf at a typical next start instead of by recursion.
 
-    A new possession is worth at least what four kneels guarantee the team with the ball:
-    the chance they run out the clock times the end-of-half value (``kneel_out``). The leaf
-    never reaches 0 or 1, so without this floor a turnover on downs to a leader who can
-    kneel looked better than playing on.
+    A new possession (``opp_ball`` / ``own_ball``) is valued one of two ways:
+
+    - with the win-probability leaf (``solved=None``). Kick-return and kick-coverage
+      scores (well under 1% of kicks) are scored by the leaf at a typical next start.
+      A new possession is worth at least what four kneels guarantee the team with the
+      ball: the chance they run out the clock times the end-of-half value (``kneel_out``).
+      The leaf never reaches 0 or 1, so without this floor a turnover on downs to a
+      leader who can kneel looked better than playing on.
+    - with the next possession's solved snap values (``solved``, a ``HalfGame``). The
+      opponent then plays out its possession, so no floor is needed. These values are
+      filled one clock second at a time while the half is solved, so every table here
+      is computed up to ``now`` (``field_goal`` and ``punt``, valued at the snap, up to
+      ``now + 1``). A punt then takes at least one second, so that no two
+      possessions' values at the same clock second depend on each other.
     """
 
-    def __init__(self, laws: PlanningLaws, leaf: Leaf, receives_second_half: bool):
+    def __init__(self, laws: PlanningLaws, leaf: Leaf, receives_second_half: bool, solved: HalfGame | None = None):
         self.laws, self.leaf, self.receives = laws, leaf, bool(receives_second_half)
         self.q, self.horizon = laws.quarter, laws.horizon
+        self.solved = solved
+        self.now = laws.horizon if solved is None else 0  # tables are filled up to this clock second
+        self.min_punt_seconds = 0 if solved is None else 1
         self.t = np.arange(laws.horizon + 1)
         self._a = np.arange(NT)[:, None]
         self._b = np.arange(NT)[None, :]
-        kneel = self.kneel_out()  # (t, defense timeouts)
-        self._o_kneels = kneel[:, None, :]  # (t, A, B): O has the ball, B defends
-        self._opp_kneels = kneel[:, :, None]  # the opponent has the ball, A defends
+        if solved is None:
+            kneel = self.kneel_out()  # (t, defense timeouts)
+            self._o_kneels = kneel[:, None, :]  # (t, A, B): O has the ball, B defends
+            self._opp_kneels = kneel[:, :, None]  # the opponent has the ball, A defends
         self.end = cache(self._end)
-        self.opp_ball = cache(self._opp_ball)
-        self.own_ball = cache(self._own_ball)
-        self.kick = cache(self._kick)
-        self.receive = cache(self._receive)
-        self.free_kick = cache(self._free_kick)
-        self.touchdown = cache(self._touchdown)
-        self.defense_touchdown = cache(self._defense_touchdown)
-        self.ball_at = cache(self._ball_at)
-        self.kick_choice = cache(self._kick_choice)
+        board = (NT, NT)
+        self.opp_ball = self._table(self._opp_ball, (NY, *board))
+        self.own_ball = self._table(self._own_ball, (NY, *board))
+        self.ball_at = self._table(self._ball_at, board)
+        self.kick = self._table(self._kick, board)
+        self.kick_choice = self._table(self._kick_choice, board, dtype=bool)
+        self.receive = self._table(self._receive, board)
+        self.free_kick = self._table(self._free_kick, board)
+        self.touchdown = self._table(self._touchdown, board)
+        self.defense_touchdown = self._table(self._defense_touchdown, board)
+        self.turnover_on_downs = self._table(self._turnover_on_downs, (NY, *board))
+        self.turnovers = self._table(self._turnovers, (2, 4, NY, *board), dtype=np.float32)
+        self.field_goal = self._table(self._field_goal, (NY, *board), lead=1)
+        self.punt = self._table(self._punt, (NY, *board), lead=1)
+
+    def _table(self, compute, shape: tuple[int, ...], dtype=float, lead: int = 0):
+        """A cached (t, *shape) table per argument tuple; ``compute(*args, ts)`` fills clock seconds ``ts``."""
+        arrays: dict[tuple, np.ndarray] = {}
+        filled: dict[tuple, int] = {}
+
+        def get(*args) -> np.ndarray:
+            if args not in arrays:
+                arrays[args] = np.zeros((self.horizon + 1, *shape), dtype) if dtype is bool else \
+                    np.full((self.horizon + 1, *shape), np.nan, dtype)
+                filled[args] = 0
+            last = min(self.now + lead, self.horizon)
+            if filled[args] <= last:
+                ts = np.arange(filled[args], last + 1)
+                arrays[args][ts] = compute(*args, ts)
+                filled[args] = last + 1
+            return arrays[args]
+
+        return get
 
     def kneel_out(self) -> np.ndarray:
         """(t, defense timeouts): probability that four kneels from 1st down run out the clock.
@@ -107,7 +143,7 @@ class Continuation:
             drained[self.t > WARNING_SECONDS] = 0.0
         return drained
 
-    # ------------------------------------------------------------ leaf states
+    # ------------------------------------------------------------ new possessions
 
     def _end(self, margin: int) -> float:
         if self.q == 4:
@@ -122,36 +158,66 @@ class Continuation:
                        np.minimum(10, atoms.yardline[live]), 3, 3, 0)
         return float(np.sum(p * np.where(own, wp, 1 - wp)))
 
-    def _opp_ball(self, margin: int) -> np.ndarray:
+    def _solved_ball(self, margin: int, ts: np.ndarray, own: bool) -> np.ndarray:
+        """(ts, yardline, A, B) from the solved snap values of the team that gets 1st down."""
+        if own:
+            return self.solved.first_downs(margin, self.receives, ts)
+        return 1 - self.solved.first_downs(-margin, not self.receives, ts).transpose(0, 1, 3, 2)
+
+    def _opp_ball(self, margin: int, ts: np.ndarray) -> np.ndarray:
         """(t, opponent yardline, A, B): the opponent has 1st down at its yardline."""
-        y = np.arange(1, NY + 1)[None, :, None, None]
-        t = self.t[:, None, None, None]
-        wp = self.leaf(-margin, self.q, t, y, 1, np.minimum(10, y), self._b[None, None], self._a[None, None],
-                       not self.receives)
-        floor = self._opp_kneels[:, None] * (1 - self.end(margin)) * (y <= KNEEL_SAFE_YARDLINE)
-        value = np.minimum(1 - wp, 1 - floor)
-        value[0] = self.end(margin)
+        if self.solved is not None:
+            value = self._solved_ball(margin, ts, own=False)
+        else:
+            y = np.arange(1, NY + 1)[None, :, None, None]
+            t = ts[:, None, None, None]
+            wp = self.leaf(-margin, self.q, t, y, 1, np.minimum(10, y), self._b[None, None], self._a[None, None],
+                           not self.receives)
+            floor = self._opp_kneels[ts][:, None] * (1 - self.end(margin)) * (y <= KNEEL_SAFE_YARDLINE)
+            value = np.minimum(1 - wp, 1 - floor)
+        value[ts == 0] = self.end(margin)
         return value
 
-    def _own_ball(self, margin: int) -> np.ndarray:
+    def _own_ball(self, margin: int, ts: np.ndarray) -> np.ndarray:
         """(t, own yardline, A, B): O has 1st down at its yardline."""
-        y = np.arange(1, NY + 1)[None, :, None, None]
-        t = self.t[:, None, None, None]
-        value = self.leaf(margin, self.q, t, y, 1, np.minimum(10, y), self._a[None, None], self._b[None, None],
-                          self.receives)
-        value = np.maximum(value, self._o_kneels[:, None] * self.end(margin) * (y <= KNEEL_SAFE_YARDLINE))
-        value[0] = self.end(margin)
+        if self.solved is not None:
+            value = self._solved_ball(margin, ts, own=True)
+        else:
+            y = np.arange(1, NY + 1)[None, :, None, None]
+            t = ts[:, None, None, None]
+            value = self.leaf(margin, self.q, t, y, 1, np.minimum(10, y), self._a[None, None], self._b[None, None],
+                              self.receives)
+            value = np.maximum(value, self._o_kneels[ts][:, None] * self.end(margin) * (y <= KNEEL_SAFE_YARDLINE))
+        value[ts == 0] = self.end(margin)
+        return value
+
+    def _ball_at(self, margin: int, yardline: int, own: bool, ts: np.ndarray) -> np.ndarray:
+        """(t, A, B): one column of ``own_ball`` / ``opp_ball`` without the full table."""
+        if self.solved is not None:
+            value = self._solved_ball(margin, ts, own)[:, yardline - 1]
+        elif own:
+            t = ts[:, None, None]
+            value = self.leaf(margin, self.q, t, yardline, 1, 10, self._a[None], self._b[None], self.receives)
+            value = np.maximum(value, self._o_kneels[ts] * self.end(margin) * (yardline <= KNEEL_SAFE_YARDLINE))
+        else:
+            t = ts[:, None, None]
+            value = 1 - self.leaf(-margin, self.q, t, yardline, 1, 10, self._b[None], self._a[None],
+                                  not self.receives)
+            value = np.minimum(value, 1 - self._opp_kneels[ts] * (1 - self.end(margin))
+                               * (yardline <= KNEEL_SAFE_YARDLINE))
+        value = np.array(value, dtype=float)
+        value[ts == 0] = self.end(margin)
         return value
 
     # ------------------------------------------------------------ kicks
 
-    def _kick_atoms(self, margin: int, atoms, o_kicks: bool) -> np.ndarray:
-        """(t, A, B) value of a kick's outcomes; ``o_kicks`` says whether O is the kicking team."""
-        idx = np.maximum(self.t[:, None] - atoms.seconds[None, :], 0)
+    def _kick_atoms(self, margin: int, atoms, o_kicks: bool, ts: np.ndarray) -> np.ndarray:
+        """(ts, A, B) value of a kick's outcomes; ``o_kicks`` says whether O is the kicking team."""
+        idx = np.maximum(ts[:, None] - atoms.seconds[None, :], 0)
         live = atoms.points == 0
         opp, own = self.opp_ball(margin), self.own_ball(margin)
         receiver, kicker = (opp, own) if o_kicks else (own, opp)
-        out = np.zeros((len(self.t), NT, NT))
+        out = np.zeros((len(ts), NT, NT))
         for mask, table in ((live & atoms.receiving, receiver), (live & ~atoms.receiving, kicker)):
             if mask.any():
                 out += np.einsum("tnab,n->tab", table[idx[:, mask], atoms.yardline[mask] - 1],
@@ -160,48 +226,35 @@ class Continuation:
             mask = atoms.points == pts
             out += np.einsum("tnab,n->tab", self._rare_kick_score(margin, int(pts), o_kicks)[idx[:, mask]],
                              atoms.probability[mask])
+        out[ts == 0] = self.end(margin)  # a score at 0:00 ends the half after its try: no kickoff
         return out
 
     def _rare_kick_score(self, margin: int, kicker_points: int, kicker_is_o: bool) -> np.ndarray:
         pts = kicker_points if kicker_is_o else -kicker_points
         xp = self.laws.tries["extra_point"]
         if abs(pts) == 6:  # the scorer's try is taken as an expected extra point; ball at the scorer's 30
-            return self.ball_at(margin + round(np.sign(pts) * (6 + xp)), 70, own=pts < 0)
+            return self.ball_at(margin + round(np.sign(pts) * (6 + xp)), 70, pts < 0)
         # A safety: the team that conceded it free-kicks from its 20; the other starts near midfield.
-        return self.ball_at(margin + pts, 60, own=pts > 0)
+        return self.ball_at(margin + pts, 60, pts > 0)
 
-    def _ball_at(self, margin: int, yardline: int, own: bool) -> np.ndarray:
-        """(t, A, B): one column of ``own_ball`` / ``opp_ball`` without the full table."""
-        t = self.t[:, None, None]
-        if own:
-            value = self.leaf(margin, self.q, t, yardline, 1, 10, self._a[None], self._b[None], self.receives)
-            value = np.maximum(value, self._o_kneels * self.end(margin) * (yardline <= KNEEL_SAFE_YARDLINE))
-        else:
-            value = 1 - self.leaf(-margin, self.q, t, yardline, 1, 10, self._b[None], self._a[None],
-                                  not self.receives)
-            value = np.minimum(value, 1 - self._opp_kneels * (1 - self.end(margin)) * (yardline <= KNEEL_SAFE_YARDLINE))
-        value = np.array(value, dtype=float)
-        value[0] = self.end(margin)
-        return value
+    def _kick_value(self, margin: int, kind: str, ts: np.ndarray) -> np.ndarray:
+        return self._kick_atoms(margin, self.laws.kickoffs[kind], True, ts)
 
-    def _kick_value(self, margin: int, kind: str) -> np.ndarray:
-        return self._kick_atoms(margin, self.laws.kickoffs[kind], o_kicks=True)
+    def _receive_value(self, margin: int, kind: str, ts: np.ndarray) -> np.ndarray:
+        return self._kick_atoms(margin, self.laws.kickoffs[kind], False, ts)
 
-    def _receive_value(self, margin: int, kind: str) -> np.ndarray:
-        return self._kick_atoms(margin, self.laws.kickoffs[kind], o_kicks=False)
+    def _kick(self, margin: int, ts: np.ndarray) -> np.ndarray:
+        return np.maximum(self._kick_value(margin, "standard", ts), self._kick_value(margin, "onside", ts))
 
-    def _kick(self, margin: int) -> np.ndarray:
-        return np.maximum(self._kick_value(margin, "standard"), self._kick_value(margin, "onside"))
-
-    def _kick_choice(self, margin: int) -> np.ndarray:
+    def _kick_choice(self, margin: int, ts: np.ndarray) -> np.ndarray:
         """(t, A, B) True where O's onside kick is worth more than a regular kickoff."""
-        return self._kick_value(margin, "onside") > self._kick_value(margin, "standard")
+        return self._kick_value(margin, "onside", ts) > self._kick_value(margin, "standard", ts)
 
-    def _receive(self, margin: int) -> np.ndarray:
-        return np.minimum(self._receive_value(margin, "standard"), self._receive_value(margin, "onside"))
+    def _receive(self, margin: int, ts: np.ndarray) -> np.ndarray:
+        return np.minimum(self._receive_value(margin, "standard", ts), self._receive_value(margin, "onside", ts))
 
-    def _free_kick(self, margin: int) -> np.ndarray:
-        return self._kick_value(margin, "safety")
+    def _free_kick(self, margin: int, ts: np.ndarray) -> np.ndarray:
+        return self._kick_value(margin, "safety", ts)
 
     # ------------------------------------------------------------ scores
 
@@ -212,41 +265,60 @@ class Continuation:
         return {"extra_point": p["extra_point"] * self.kick(margin + 7) + (1 - p["extra_point"]) * base,
                 "two_point": p["two_point"] * self.kick(margin + 8) + (1 - p["two_point"]) * base}
 
-    def _touchdown(self, margin: int) -> np.ndarray:
+    def _touchdown(self, margin: int, ts: np.ndarray) -> np.ndarray:
         values = self.try_values(margin)
-        return np.maximum(values["extra_point"], values["two_point"])
+        return np.maximum(values["extra_point"][ts], values["two_point"][ts])
 
-    def _defense_touchdown(self, margin: int) -> np.ndarray:
+    def _defense_touchdown(self, margin: int, ts: np.ndarray) -> np.ndarray:
         p = self.laws.tries
-        base = self.receive(margin - 6)
-        return np.minimum(p["extra_point"] * self.receive(margin - 7) + (1 - p["extra_point"]) * base,
-                          p["two_point"] * self.receive(margin - 8) + (1 - p["two_point"]) * base)
+        base = self.receive(margin - 6)[ts]
+        return np.minimum(p["extra_point"] * self.receive(margin - 7)[ts] + (1 - p["extra_point"]) * base,
+                          p["two_point"] * self.receive(margin - 8)[ts] + (1 - p["two_point"]) * base)
 
     def safety(self, margin: int) -> np.ndarray:
         return self.free_kick(margin - 2)
 
+    # ------------------------------------------------------------ turnovers
+
+    def _turnover_on_downs(self, margin: int, ts: np.ndarray) -> np.ndarray:
+        """(t, O's yardline, A, B): the opponent takes over at 100 - y."""
+        return self.opp_ball(margin)[ts][:, ::-1]
+
+    def _turnovers(self, margin: int, ts: np.ndarray) -> np.ndarray:
+        """(t, interception / lost fumble, O's call, O's play start, A, B), returns included."""
+        flat = self.opp_ball(margin)[ts].reshape(len(ts), NY, AB)
+        dtd = self.defense_touchdown(margin)[ts].reshape(len(ts), 1, AB)
+        law, td = self.laws.turnover, self.laws.turnover_td
+        out = np.empty((len(ts), 2, 4, NY, NT, NT))
+        for mech in range(2):
+            for o in range(4):
+                returns = np.einsum("yz,tza->tya", law[mech, o], flat)
+                p = td[mech, o][None, :, None]
+                out[:, mech, o] = (p * dtd + (1 - p) * returns).reshape(len(ts), NY, NT, NT)
+        return out
+
     # ------------------------------------------------------------ fourth-down kicks
 
-    def field_goal(self, margin: int) -> np.ndarray:
+    def _field_goal(self, margin: int, ts: np.ndarray) -> np.ndarray:
         """(snap t, yardline, A, B); attempts beyond ``FG_MAX_YARDLINE`` are -inf."""
         c = self.laws.field_goal_seconds
-        after = np.maximum(self.t - c, 0)
+        after = np.maximum(ts - c, 0)
         y = np.arange(1, NY + 1)
         spot = np.clip(y + 7, 20, 99)  # a miss gives the opponent the spot of the kick
-        p = self.laws.field_goal[:, :, None, None]
+        p = self.laws.field_goal[ts][:, :, None, None]
         value = p * self.kick(margin + 3)[after][:, None] + (1 - p) * self.opp_ball(margin)[after][:, 100 - spot - 1]
         value[:, FG_MAX_YARDLINE:] = -np.inf
-        value[0] = -np.inf
+        value[ts == 0] = -np.inf
         return value
 
-    def punt(self, margin: int) -> np.ndarray:
-        value = np.full((len(self.t), NY, NT, NT), -np.inf)
+    def _punt(self, margin: int, ts: np.ndarray) -> np.ndarray:
+        value = np.full((len(ts), NY, NT, NT), -np.inf)
         rare = {6: self.touchdown(margin), -6: self.defense_touchdown(margin)}
         opp, own = self.opp_ball(margin), self.own_ball(margin)
         for y, atoms in self.laws.punts.items():
-            idx = np.maximum(self.t[:, None] - atoms.seconds[None, :], 0)
+            idx = np.maximum(ts[:, None] - np.maximum(atoms.seconds, self.min_punt_seconds)[None, :], 0)
             live = atoms.points == 0
-            total = np.zeros((len(self.t), NT, NT))
+            total = np.zeros((len(ts), NT, NT))
             # Receiving team's ball; a blocked punt the kicking team recovers short of the line
             # on 4th down also goes to the opponent; a recovered muff is a new series for O.
             for mask, table, spot in ((live & atoms.receiving, opp, atoms.yardline),
@@ -261,7 +333,7 @@ class Continuation:
                     table = self._rare_kick_score(margin, int(pts), kicker_is_o=True)
                 total += np.einsum("tnab,n->tab", table[idx[:, mask]], atoms.probability[mask])
             value[:, y - 1] = total
-        value[0] = -np.inf
+        value[ts == 0] = -np.inf
         return value
 
 
@@ -310,23 +382,52 @@ class ClockOptions:
 class Tables:
     snap: np.ndarray  # (T + 1, NP, 4, 4) value at the snap
     dead: np.ndarray | None  # (T + 1, NP, 4, 4) running-clock dead-ball values; None: computed on query
-    rows: np.ndarray | None  # (T + 1, R, 16) frontier rows; only kept while solving
+    rows: np.ndarray | RowRing | None  # (T + 1, R, 16) frontier rows; only kept while solving
     solved: bool  # True: backward induction; False: Lindsey (leaf at the next snap)
+
+
+class RowRing:
+    """The frontier rows of the last ``size`` clock seconds: what one snap can reach."""
+
+    def __init__(self, size: int, rows: int):
+        self.size = size
+        self.data = np.empty((size, rows, AB), dtype=np.float32)
+
+    def __getitem__(self, t: int) -> np.ndarray:
+        return self.data[t % self.size]
+
+    def __setitem__(self, t: int, value: np.ndarray) -> None:
+        self.data[t % self.size] = value
+
+    def segments(self, lo: int, hi: int) -> list[tuple[int, np.ndarray]]:
+        """Rows at clock lo .. hi - 1 as contiguous (first clock second, block) pieces."""
+        if hi - lo > self.size:
+            raise ValueError("window is longer than the ring")
+        out = []
+        while lo < hi:
+            start = lo % self.size
+            stop = min(self.size, start + hi - lo)
+            out.append((lo, self.data[start:stop]))
+            lo += stop - start
+        return out
 
 
 class PossessionGame:
     _shared: ClassVar[dict] = {}  # per (laws, leaf, ...) objects reused across margins in one process
 
     def __init__(self, laws: PlanningLaws, leaf: Leaf, margin: int, receives_second_half: bool = False,
-                 max_to_go: int = 20, defense_calls: tuple[str, ...] = DEFENSE):
+                 max_to_go: int = 20, defense_calls: tuple[str, ...] = DEFENSE, solved: HalfGame | None = None):
         self.laws, self.leaf, self.margin = laws, leaf, int(margin)
         self.q, self.horizon, self.k = laws.quarter, laws.horizon, max_to_go
         self.calls = tuple(defense_calls)
         self.d_index = [DEFENSE.index(c) for c in self.calls]
-        key = (id(laws), id(leaf), bool(receives_second_half))
-        if key not in self._shared:
-            self._shared[key] = Continuation(laws, leaf, receives_second_half)
-        self.cont = self._shared[key]
+        if solved is not None:
+            self.cont = solved.continuation(receives_second_half)
+        else:
+            key = (id(laws), id(leaf), bool(receives_second_half))
+            if key not in self._shared:
+                self._shared[key] = Continuation(laws, leaf, receives_second_half)
+            self.cont = self._shared[key]
         self.np = NY * ND * self.k
         y, dn, k = np.meshgrid(np.arange(1, NY + 1), np.arange(1, ND + 1), np.arange(1, self.k + 1), indexing="ij")
         self.y, self.dn, self.togo = y.ravel(), dn.ravel(), k.ravel()
@@ -338,7 +439,6 @@ class PossessionGame:
         self.INT = self.TOD + NY
         self.FUM = self.INT + 4 * NY
         self.R = self.FUM + 4 * NY
-        self._build_specials()
         key = (id(laws), max_to_go, self.calls)
         if key not in self._shared:
             self._shared[key] = [self._scrimmage_matrix(o) for o in range(4)]
@@ -352,24 +452,12 @@ class PossessionGame:
         k = np.clip(np.minimum(np.ceil(np.asarray(k) - 1e-9), y), 1, self.k).astype(int)
         return ((y - 1) * ND + (np.asarray(dn) - 1)) * self.k + (k - 1)
 
-    def _build_specials(self) -> None:
+    def _ends(self) -> tuple[np.ndarray, ...]:
+        """Possession-end values (t, ..., 16): touchdown, safety, turnover on downs, turnovers."""
         c, m = self.cont, self.margin
         T = self.horizon + 1
-        self.td = c.touchdown(m).reshape(T, AB)
-        self.saf = c.safety(m).reshape(T, AB)
-        opp = c.opp_ball(m)
-        self.tod = opp[:, ::-1].reshape(T, NY, AB)  # O's yardline y -> opponent at 100 - y
-        dtd = c.defense_touchdown(m).reshape(T, 1, AB)
-        law, td = self.laws.turnover, self.laws.turnover_td
-        flat = opp.reshape(T, NY, AB)
-        self.turnovers = np.empty((2, 4, T, NY, AB))
-        for mech in range(2):
-            for o in range(4):
-                returns = np.einsum("yz,tza->tya", law[mech, o], flat)
-                p = td[mech, o][None, :, None]
-                self.turnovers[mech, o] = p * dtd + (1 - p) * returns
-        self.fg = c.field_goal(m).reshape(T, NY, AB)
-        self.punt = c.punt(m).reshape(T, NY, AB)
+        return (c.touchdown(m).reshape(T, AB), c.safety(m).reshape(T, AB),
+                c.turnover_on_downs(m).reshape(T, NY, AB), c.turnovers(m).reshape(T, 2, 4 * NY, AB))
 
     def _scrimmage_matrix(self, o: int):
         """Sparse law from (defense call, state) rows to (time group, frontier row) columns."""
@@ -449,11 +537,12 @@ class PossessionGame:
         out = np.empty((self.R, AB), dtype=np.float32)
         out[self.RUN:self.STOP] = dead.reshape(self.np, AB)
         out[self.STOP:self.TD] = snap.reshape(self.np, AB)
-        out[self.TD] = self.td[t]
-        out[self.SAF] = self.saf[t]
-        out[self.TOD:self.INT] = self.tod[t]
-        out[self.INT:self.FUM] = self.turnovers[0, :, t].reshape(4 * NY, AB)
-        out[self.FUM:] = self.turnovers[1, :, t].reshape(4 * NY, AB)
+        td, saf, tod, turnovers = self._ends()
+        out[self.TD] = td[t]
+        out[self.SAF] = saf[t]
+        out[self.TOD:self.INT] = tod[t]
+        out[self.INT:self.FUM] = turnovers[t, 0]
+        out[self.FUM:] = turnovers[t, 1]
         return out
 
     def _frontier(self, tables: Tables, t: int, after: int, index: np.ndarray) -> np.ndarray:
@@ -472,11 +561,11 @@ class PossessionGame:
                 out[run] = tables.dead[after][states].reshape(-1, AB)
             else:  # tables loaded from disk keep only snap values; rebuild just these dead balls
                 out[run] = self._dead_value(tables.snap, after, states).reshape(-1, AB)
+        td, saf, tod, turnovers = self._ends()
         blocks = ((self.STOP, self.TD, tables.snap[after].reshape(self.np, AB)),
-                  (self.TD, self.SAF, self.td[after][None]), (self.SAF, self.TOD, self.saf[after][None]),
-                  (self.TOD, self.INT, self.tod[after]),
-                  (self.INT, self.FUM, self.turnovers[0, :, after].reshape(4 * NY, AB)),
-                  (self.FUM, self.R, self.turnovers[1, :, after].reshape(4 * NY, AB)))
+                  (self.TD, self.SAF, td[after][None]), (self.SAF, self.TOD, saf[after][None]),
+                  (self.TOD, self.INT, tod[after]), (self.INT, self.FUM, turnovers[after, 0]),
+                  (self.FUM, self.R, turnovers[after, 1]))
         for lo, hi, source in blocks:
             mask = (index >= lo) & (index < hi)
             if mask.any():
@@ -506,10 +595,13 @@ class PossessionGame:
             last = min(t, w.shape[1] - 1)
             if states is None:
                 # Smooth every frontier row by each time group's live-time law, then gather.
-                window = self._window(tables, t, last)  # rows at t - last .. t - 1
-                weights = np.ascontiguousarray(w[:, last:0:-1], dtype=np.float32)
-                smoothed = (weights @ window.reshape(last, -1)).reshape(-1, self.R, AB)
-                z = smoothed[col_group, col_row]
+                weights = np.ascontiguousarray(w[:, last:0:-1], dtype=np.float32)  # rows at t - last .. t - 1
+                smoothed = None
+                for start, window in self._windows(tables, t, last):
+                    lo = start - (t - last)
+                    part = weights[:, lo:lo + len(window)] @ window.reshape(len(window), -1)
+                    smoothed = part if smoothed is None else smoothed + part
+                z = smoothed.reshape(-1, self.R, AB)[col_group, col_row]
             else:
                 z = np.zeros((col_row.size, AB), dtype=np.float32)
                 for j in range(1, last + 1):
@@ -519,16 +611,23 @@ class PossessionGame:
             out[:, o] = (matrix @ z).reshape(len(self.calls), n, AB).transpose(1, 0, 2)
         return out
 
-    def _window(self, tables: Tables, t: int, last: int) -> np.ndarray:
-        """Frontier rows at clock t - last .. t - 1: (last, R, 16)."""
-        window = tables.rows[t - last:t]
+    def _windows(self, tables: Tables, t: int, last: int) -> list[tuple[int, np.ndarray]]:
+        """Frontier rows at clock t - last .. t - 1 as (first clock second, (n, R, 16)) blocks."""
+        if isinstance(tables.rows, RowRing):
+            blocks = tables.rows.segments(t - last, t)
+        else:
+            blocks = [(t - last, tables.rows[t - last:t])]
         if self.q in (2, 4) and t > WARNING_SECONDS:
-            crossed = [i for i in range(last) if t - last + i <= WARNING_SECONDS]
-            if crossed:
-                window = window.copy()
-                for i in crossed:  # a play that ran through the two-minute warning stops the clock
-                    window[i, self.RUN:self.STOP] = window[i, self.STOP:self.TD]
-        return window
+            out = []
+            for start, window in blocks:
+                crossed = [i for i in range(len(window)) if start + i <= WARNING_SECONDS]
+                if crossed:
+                    window = window.copy()
+                    for i in crossed:  # a play that ran through the two-minute warning stops the clock
+                        window[i, self.RUN:self.STOP] = window[i, self.STOP:self.TD]
+                out.append((start, window))
+            blocks = out
+        return blocks
 
     def specials(self, tables: Tables, t: int, states: np.ndarray | None = None) -> np.ndarray:
         """(n, 4 specials, 16) values of kneel, spike, field goal and punt."""
@@ -538,8 +637,10 @@ class PossessionGame:
         spike = np.where((spike_row >= 0)[:, None], self._frontier(tables, t, t - 1, np.maximum(spike_row, 0)),
                          -np.inf)
         y = self.y[s]
-        fg = self.fg[t, y - 1]
-        punt = np.where((self.dn[s] == 4)[:, None] & (y >= PUNT_MIN_YARDLINE)[:, None], self.punt[t, y - 1], -np.inf)
+        T = self.horizon + 1
+        fg = self.cont.field_goal(self.margin).reshape(T, NY, AB)[t, y - 1]
+        punt = np.where((self.dn[s] == 4)[:, None] & (y >= PUNT_MIN_YARDLINE)[:, None],
+                        self.cont.punt(self.margin).reshape(T, NY, AB)[t, y - 1], -np.inf)
         return np.stack([kneel, spike, fg, punt], axis=1)
 
     # ------------------------------------------------------------ solving
@@ -659,3 +760,74 @@ class PossessionGame:
         tempo, o_to, d_to = self._dead(tables.snap, t, s)
         a, b = own_timeouts, opp_timeouts
         return ClockOptions(tempo[:, 0, a, b].astype(float), float(o_to[0, a, b]), float(d_to[0, a, b]))
+
+
+class HalfGame:
+    """Every margin's possession game, solved together backward in clock time.
+
+    Instead of scoring a possession end with the leaf, the next possession is played
+    out: a kickoff, punt, turnover or missed field goal hands the opponent its own
+    solved possession game at the new margin, and an onside recovery or a muffed punt
+    hands O a new one. Each clock second is solved for every margin before the next:
+    a play takes at least one second, so the values a snap needs (the next snap, or
+    the opponent's 1st down after the possession ends) are already known.
+
+    Margins beyond ``cap`` are planned at the cap. In Q2 the leaf still values the
+    second-half kickoff (``Continuation.end``); Q4 ends in a win, tie or loss.
+    """
+
+    def __init__(self, laws: PlanningLaws, leaf: Leaf, cap: int, max_to_go: int = 20,
+                 defense_calls: tuple[str, ...] = DEFENSE, snaps: dict[tuple[int, bool], np.ndarray] | None = None):
+        self.laws, self.leaf, self.cap = laws, leaf, int(cap)
+        self.q, self.horizon = laws.quarter, laws.horizon
+        receives = (False, True) if self.q == 2 else (False,)
+        self._conts = {r: Continuation(laws, leaf, r, solved=self) for r in receives}
+        self.games = {(m, r): PossessionGame(laws, leaf, m, r, max_to_go, defense_calls, solved=self)
+                      for m in range(-self.cap, self.cap + 1) for r in receives}
+        y = np.arange(1, NY + 1)
+        self._first = next(iter(self.games.values())).index(y, 1, np.minimum(10, y))
+        self.snaps: dict[tuple[int, bool], np.ndarray] = {}
+        if snaps is not None:
+            self.snaps = {self.key(*k): v for k, v in snaps.items()}
+            for c in self._conts.values():
+                c.now = self.horizon
+
+    def key(self, margin: int, receives: bool) -> tuple[int, bool]:
+        return int(np.clip(margin, -self.cap, self.cap)), bool(receives) and self.q == 2
+
+    def continuation(self, receives: bool) -> Continuation:
+        return self._conts[bool(receives) and self.q == 2]
+
+    def first_downs(self, margin: int, receives: bool, ts: np.ndarray) -> np.ndarray:
+        """(ts, yardline, own timeouts, opponent timeouts): the possessing team's 1st-down snap values."""
+        snap = self.snaps[self.key(margin, receives)]
+        return np.asarray(snap[ts[:, None], self._first[None, :]], dtype=float)
+
+    def solve(self) -> dict[tuple[int, bool], Tables]:
+        """Backward induction over the whole half, from its end to ``horizon`` seconds."""
+        T = self.horizon
+        tables, hints = {}, {}
+        for key, game in self.games.items():
+            snap = np.full((T + 1, game.np, NT, NT), game.cont.end(game.margin), dtype=np.float32)
+            self.snaps[key] = snap
+            tables[key] = Tables(snap, None, RowRing(self.laws.time.shape[2], game.R), solved=True)
+            hints[key] = np.full(game.np * AB, -1)
+        conts = list(self._conts.values())
+        for c in conts:
+            c.now = 0
+        for key, game in self.games.items():
+            tables[key].rows[0] = game._rows(0, tables[key].snap[0], tables[key].snap[0])
+        for t in range(1, T + 1):
+            for c in conts:  # snaps at t need possession ends up to t - 1
+                c.now = t - 1
+            for key, game in self.games.items():
+                tab = tables[key]
+                tab.snap[t] = game._game_values(game.cells(tab, t), game.specials(tab, t), hints[key])[0]
+            for c in conts:  # every team's snap at t is known: possession ends at t can be valued
+                c.now = t
+            for key, game in self.games.items():
+                tab = tables[key]
+                tab.rows[t] = game._rows(t, tab.snap[t], game._dead_value(tab.snap, t))
+        for tab in tables.values():
+            tab.rows = None
+        return tables

@@ -222,6 +222,102 @@ def test_tables_from_snap_values_give_the_same_decisions(solved):
         np.testing.assert_allclose(a.special, b.special, atol=1e-6)
 
 
+# ------------------------------------------------------------------ half solver
+
+HALF_CAP = {2: 1, 4: 3}
+
+
+@pytest.fixture(scope="module")
+def half(planner):
+    p = Planner(planner.params, planner.models, leaf, horizon=HORIZON, margin_cap=HALF_CAP)
+    return p, p.half(4)
+
+
+def test_half_values_are_probabilities_and_monotone(half):
+    _, h = half
+    for (margin, _), snap in h.snaps.items():
+        snap = np.asarray(snap[1:])
+        assert np.isfinite(snap).all() and snap.min() >= -1e-6 and snap.max() <= 1 + 1e-6
+        assert (np.diff(snap, axis=2) >= -1e-5).all()  # own timeouts never hurt
+        assert (np.diff(snap, axis=3) <= 1e-5).all()  # opponent timeouts never help
+        k = h.games[(margin, False)].k
+        downs = snap.reshape(snap.shape[0], -1, 4, k, NT, NT)
+        assert (np.diff(downs, axis=2) <= 1e-5).all()  # an extra down never hurts, with no floor to lean on
+
+
+def test_half_values_rise_with_the_margin(half):
+    _, h = half
+    snaps = np.stack([np.asarray(h.snaps[(m, False)][1:]) for m in range(-HALF_CAP[4], HALF_CAP[4] + 1)])
+    assert (np.diff(snaps, axis=0) >= -1e-5).all()
+
+
+def test_half_hands_the_ball_to_the_opponents_solved_possession(half):
+    _, h = half
+    cont = h.continuation(False)
+    y = np.arange(1, 100)
+    first = h.games[(0, False)].index(y, 1, np.minimum(10, y))
+    for margin in (-3, 0, 2):
+        opp = np.asarray(h.snaps[(-margin, False)])[1:, first]  # (t, y, opponent's timeouts, O's)
+        np.testing.assert_allclose(cont.opp_ball(margin)[1:], 1 - opp.transpose(0, 1, 3, 2), atol=1e-6)
+
+
+def test_half_leader_kneels_out_without_a_floor(half):
+    _, h = half
+    cont = h.continuation(False)
+    assert not hasattr(cont, "_opp_kneels")
+    # O trails by 3 with no timeouts and the opponent has the ball: the opponent kneels the half away.
+    assert cont.opp_ball(-3)[1:, :95, 0, :].max() < 1e-5
+    assert cont.own_ball(3)[1:, :95, :, 0].min() > 1 - 1e-5
+    assert 0.0 < cont.opp_ball(-3)[HORIZON, 50, 3, 0] < 1.0
+
+
+def test_no_kickoff_after_a_score_at_zero(half):
+    _, h = half
+    cont = h.continuation(False)
+    # A touchdown as time expires: the try is untimed and the half ends, whatever the kick laws say.
+    for margin in (-7, -1, 0, 2):
+        values = cont.try_values(margin)
+        for name, p in cont.laws.tries.items():
+            win = 1.0 if margin + 6 + (1 if name == "extra_point" else 2) > 0 else 0.0
+            tie = 0.5 if margin + 6 + (1 if name == "extra_point" else 2) == 0 else 0.0
+            miss = 1.0 if margin + 6 > 0 else 0.5 if margin + 6 == 0 else 0.0
+            assert values[name][0] == pytest.approx(p * (win + tie) + (1 - p) * miss)
+
+
+def test_half_cache_is_keyed_by_the_margin_cap(planner, tmp_path):
+    for cap in (2, 1):  # the narrower planner must not reuse the wider solve's files
+        p = Planner(planner.params, planner.models, leaf, horizon=2, margin_cap={2: cap, 4: cap}, cache_dir=tmp_path)
+        assert set(p.half(4).snaps) == {(m, False) for m in range(-cap, cap + 1)}
+    assert len(list(tmp_path.rglob("half_q4_*.npy"))) == 5 + 3
+
+
+def test_half_coach_finishes_the_half(planner, half):
+    p, _ = half
+    kernel = ScrimmageKernel({}, None, synthetic_params())
+    coach = SolverCoach(p, "half")
+    start = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=7, defense_score=10, quarter=4,
+                      seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=2)
+    for seed in range(3):
+        result = play_half(start, "A", {"A": coach, "B": SolverCoach(planner, "possession")}, HalfContext(4),
+                           kernel=kernel, models=planner.models, rng=np.random.default_rng(seed),
+                           end_value=lambda m: planner.end_value(4, m, False))
+        assert result.status == "complete"
+
+
+def test_half_tables_are_read_back_from_the_cache(planner, tmp_path):
+    a = Planner(planner.params, planner.models, leaf, horizon=4, margin_cap=HALF_CAP, cache_dir=tmp_path)
+    solved = a.half(2)
+    b = Planner(planner.params, planner.models, leaf, horizon=4, margin_cap=HALF_CAP, cache_dir=tmp_path)
+    loaded = b.half(2)
+    assert set(loaded.snaps) == {(m, r) for m in (-1, 0, 1) for r in (False, True)}
+    for key, snap in solved.snaps.items():
+        np.testing.assert_array_equal(np.asarray(snap), np.asarray(loaded.snaps[key]))
+    game, tables = b.tables("half", 2, 1, True)
+    decision = game.snap_decision(tables, 3, 40, 2, 7, 1, 2)
+    assert decision.offense.sum() == pytest.approx(1)
+    assert b.continuation("half", 2, True).try_values(0)["two_point"].shape == (5, NT, NT)
+
+
 # ------------------------------------------------------------------ game loop
 
 def test_kneel_rule():

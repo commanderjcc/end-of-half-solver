@@ -1,7 +1,7 @@
 #!/bin/bash
 # Play half (fitted and oracle) against empirical, and recompute the Prevent insights, for one slot
 # per array task (0 = posterior mean control, 1..K = posterior draws). From the repository root:
-#   sbatch --array=0-16 --dependency=afterok:<solve job> scripts/kernel_uncertainty.sbatch --k 16
+#   sbatch --wait --array=0-16 --dependency=afterok:<solve job> scripts/kernel_uncertainty.sbatch --k 16
 #   .venv/bin/python scripts/kernel_uncertainty.py report --k 16
 #SBATCH --job-name=eoh-ku-play
 #SBATCH --account=dg77

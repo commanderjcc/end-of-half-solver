@@ -17,7 +17,8 @@ For each slot:
 
 Opt-in and ORC-sized; see ``scripts/kernel_uncertainty.sbatch`` and reports/kernel-uncertainty/README.md.
 
-  # 1. solve the oracle tables (one CPU per slot x quarter x defense set)
+  # 1. solve the half tables (one CPU per slot x quarter x defense set; slot 0 is the fitted kernel,
+  #    which every slot's `half` plans on, so a cold cache must solve it before any play job starts)
   python scripts/kernel_uncertainty.py solve --slot 3 --quarter 2 --calls full
   # 2. play and recompute the insights for one slot
   python scripts/kernel_uncertainty.py play --slot 3 --workers 24
@@ -27,6 +28,7 @@ Opt-in and ORC-sized; see ``scripts/kernel_uncertainty.sbatch`` and reports/kern
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import multiprocessing as mp
 import time
@@ -56,8 +58,10 @@ OUT = Path("reports/kernel-uncertainty")
 _W: dict = {}
 
 
-def draw_indices(k: int, seed: int, n_draws: int = 4000) -> list[int]:
+def draw_indices(k: int, seed: int, n_draws: int) -> list[int]:
     """Posterior draw indices for slots 1..k; the first k of one permutation, so a larger K nests a smaller."""
+    if not 1 <= k <= n_draws:
+        raise ValueError(f"K must lie in 1..{n_draws}, got {k}")
     return [int(i) for i in np.random.default_rng(seed).permutation(n_draws)[:k]]
 
 
@@ -65,7 +69,7 @@ def true_kernel(kernel: ScrimmageKernel, slot: int, k: int, seed: int) -> tuple[
     """Slot 0 is the fitted posterior mean; slot s >= 1 fixes one joint posterior draw."""
     if slot == 0:
         return kernel, None
-    index = draw_indices(k, seed)[slot - 1]
+    index = draw_indices(k, seed, kernel.n_draws)[slot - 1]
     # cells come from the saved NUTS draw; the conjugate parts (OOB, live time, turnovers) are drawn here.
     return kernel.draw(index, np.random.default_rng([seed, index])), index
 
@@ -180,20 +184,61 @@ def scenario_scores(games: pd.DataFrame) -> pd.DataFrame:
     return (0.5 * (first + 1 - second)).groupby(level=[0, 1, 2]).mean().rename("score").reset_index()
 
 
-def bootstrap(matrix: np.ndarray, rng: np.random.Generator, n_boot: int = 2000, draws: bool = False) -> list[float]:
-    """95% percentile interval of the mean of a (slot x scenario) matrix, resampling scenarios (and slots)."""
+def bootstrap(matrix: np.ndarray, rng: np.random.Generator, n_boot: int = 2000, mode: str = "scenarios") -> list[float]:
+    """95% percentile interval from a (slot x scenario) matrix, always resampling scenarios.
+
+    ``scenarios`` keeps every slot; ``crossed`` also resamples slots (the posterior-averaged score: it shrinks
+    toward the average over worlds as K grows); ``mixture`` picks one slot per replicate (the score in one
+    unknown world drawn from the posterior, with scenario noise).
+    """
     n_slot, n_scen = matrix.shape
     means = np.empty(n_boot)
     for b in range(n_boot):
-        rows = rng.integers(n_slot, size=n_slot) if draws else np.arange(n_slot)
+        rows = {"scenarios": np.arange(n_slot), "crossed": rng.integers(n_slot, size=n_slot),
+                "mixture": rng.integers(n_slot, size=1)}[mode]
         means[b] = matrix[np.ix_(rows, rng.integers(n_scen, size=n_scen))].mean()
     return [float(x) for x in np.percentile(means, [2.5, 97.5])]
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 22):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def validate(metas: dict, games: dict, args, n_draws: int) -> None:
+    """Refuse to pool stale or partial slots: the slot set, draw indices and every paired game must match."""
+    if sorted(metas) != list(range(args.k + 1)):
+        raise ValueError(f"expected slots 0..{args.k}, found {sorted(metas)}")
+    indices = draw_indices(args.k, args.draw_seed, n_draws)
+    for s, meta in metas.items():
+        if meta["k"] != args.k or meta["draw_seed"] != args.draw_seed:
+            raise ValueError(f"slot {s} was run with K={meta['k']}, seed {meta['draw_seed']}")
+        if meta["draw_index"] != (None if s == 0 else indices[s - 1]):
+            raise ValueError(f"slot {s} has draw {meta['draw_index']}, expected {indices[s - 1]}")
+        g = games[s]
+        pairs = [f"{x}|{y}" for x, y in (PAIRS[:1] if s == 0 else PAIRS)]
+        expected = pd.MultiIndex.from_product([pairs, range(2 * SCENARIOS), range(REPS), (0, 1)])
+        got = pd.MultiIndex.from_frame(g[["pair", "scenario_id", "rep", "seat"]])
+        if got.has_duplicates or not got.sort_values().equals(expected.sort_values()):
+            raise ValueError(f"slot {s} lacks the complete pair x scenario x rep x seat grid")
+        if not g.quarter.eq(np.where(g.scenario_id < SCENARIOS, 2, 4)).all():
+            raise ValueError(f"slot {s} has scenarios in the wrong quarter")
+        seeds = [int(np.random.default_rng([SEED, i, r]).integers(1 << 62)) for i, r in zip(g.scenario_id, g.rep)]
+        if not np.array_equal(g.seed.to_numpy(dtype=np.int64), np.array(seeds, dtype=np.int64)):
+            raise ValueError(f"slot {s} games do not use the tournament's paired seeds")
 
 
 def report(args) -> None:
     src = args.output / "slots"
     metas = {m["slot"]: m for m in (json.loads(p.read_text()) for p in sorted(src.glob("slot_*.json")))}
-    scores = pd.concat([scenario_scores(pd.read_csv(src / f"games_{s:02d}.csv.gz")).assign(slot=s) for s in metas])
+    games = {s: pd.read_csv(src / f"games_{s:02d}.csv.gz") for s in metas}
+    with np.load(args.kernel_dir / "cells.npz") as cells:
+        n_draws = len(cells["mech"])
+    validate(metas, games, args, n_draws)
+    scores = pd.concat([scenario_scores(g).assign(slot=s) for s, g in games.items()])
     rng = np.random.default_rng(0)
     draws = sorted(s for s in metas if s > 0)
     per_slot, pooled = [], {}
@@ -207,7 +252,8 @@ def report(args) -> None:
         m = g.dropna(axis=1).to_numpy()
         slot_means = m.mean(1)
         pooled[f"{pair} Q{q}"] = {"score": float(m.mean()), "ci95_scenarios": bootstrap(m, rng),
-                                  "ci95_draws_and_scenarios": bootstrap(m, rng, draws=True),
+                                  "ci95_draws_and_scenarios": bootstrap(m, rng, mode="crossed"),
+                                  "ci95_one_world_mixture": bootstrap(m, rng, mode="mixture"),
                                   "draw_min": float(slot_means.min()), "draw_max": float(slot_means.max()),
                                   "draws_above_half": int((slot_means > 0.5).sum()),
                                   "draws_ci_above_half": None, "k": int(m.shape[0])}
@@ -219,16 +265,27 @@ def report(args) -> None:
     cost = {}
     for q in (2, 4):
         diff = (wide.loc[("half_oracle|empirical", q)] - wide.loc[("half|empirical", q)]).dropna(axis=1).to_numpy()
-        cost[f"Q{q}"] = {"oracle_minus_fitted": float(diff.mean()), "ci95_draws_and_scenarios":
-                         bootstrap(diff, rng, draws=True), "per_draw": [float(x) for x in diff.mean(1)]}
+        cost[f"Q{q}"] = {"oracle_minus_fitted": float(diff.mean()),
+                         "ci95_draws_and_scenarios": bootstrap(diff, rng, mode="crossed"),
+                         "ci95_one_world_mixture": bootstrap(diff, rng, mode="mixture"),
+                         "per_draw": [float(x) for x in diff.mean(1)]}
     prevent = {}
     for q in ("Q2", "Q4"):
         rows = {s: metas[s]["prevent"][q]["all"] for s in metas}
         keys = ("half_prevent", "matched_observed_prevent", "whole_half_defense_wp_gain",
                 "current_snap_defense_wp_gain", "current_snap_gain_at_least_0_1pp_share")
-        prevent[q] = {k: {"fitted": rows[0][k] if 0 in rows else None,
-                          "draws": [rows[s][k] for s in draws]} for k in keys}
-    summary = {"k": len(draws), "draw_seed": args.draw_seed, "draw_indices": [metas[s]["draw_index"] for s in draws],
+        prevent[q] = {k: {"fitted": rows[0][k], "draws": [rows[s][k] for s in draws]} for k in keys}
+        prevent[q]["whole_half_defense_gain_quantiles"] = {
+            "fitted": rows[0]["whole_half_defense_gain_quantiles"],
+            "draws": [rows[s]["whole_half_defense_gain_quantiles"] for s in draws]}
+        prevent[q]["down_4_8_whole_half_defense_wp_gain"] = {
+            "fitted": metas[0]["prevent"][q]["margin_bin"]["Down 4–8"]["whole_half_defense_wp_gain"],
+            "draws": [metas[s]["prevent"][q]["margin_bin"]["Down 4–8"]["whole_half_defense_wp_gain"] for s in draws]}
+    inputs = {name: _sha256(path) for name, path in (("cells.npz", args.kernel_dir / "cells.npz"),
+                                                      ("conjugate.npz", args.kernel_dir / "conjugate.npz"),
+                                                      ("leaf", args.leaf))}
+    summary = {"k": len(draws), "draw_seed": args.draw_seed, "posterior_draws": n_draws, "inputs_sha256": inputs,
+               "draw_indices": [metas[s]["draw_index"] for s in draws],
                "per_slot": per_slot, "pooled": pooled, "misspecification": cost, "prevent": prevent}
     (args.output / "summary.json").write_text(json.dumps(summary, indent=1, allow_nan=False) + "\n")
     figure(summary, args.output / "kernel_uncertainty.png")
@@ -308,6 +365,8 @@ def main() -> None:
     parser.add_argument("--cache-dir", type=Path, default=Path("data/game/tables"))
     parser.add_argument("--output", type=Path, default=OUT)
     args = parser.parse_args()
+    if args.k < 1:
+        parser.error("--k must be at least 1 (it may not exceed the posterior draw count)")
     if not 0 <= args.slot <= args.k:
         parser.error("--slot must lie in 0..K")
     if args.command == "solve" and args.quarter is None:

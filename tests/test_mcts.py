@@ -195,6 +195,7 @@ def epa_coach():
     return EPAMCTSCoach(planner, ScrimmageKernel({}, None, params), simulations=1024)
 
 
+@pytest.mark.slow
 def test_rounded_zero_preserves_scoring_kick_outcomes(coach, epa_coach, monkeypatch):
     # A live free kick with a positive clock can round to index zero during search.
     safety = KickAtoms(receiving=np.array([True]), yardline=np.array([0]), points=np.array([-2]),

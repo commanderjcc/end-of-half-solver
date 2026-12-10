@@ -30,3 +30,7 @@ dev = ["pytest>=9.0", "ruff>=0.14"]
 
 [tool.ruff]
 line-length = 110
+
+[tool.pytest.ini_options]
+addopts = '-m "not slow"'
+markers = ["slow: expensive integration checks excluded from the default run"]

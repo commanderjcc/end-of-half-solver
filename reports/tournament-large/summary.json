@@ -1,0 +1,611 @@
+{
+  "settings": {
+    "season": 2024,
+    "seed": 852724,
+    "paired_seeds": true,
+    "scenarios_per_quarter": 272,
+    "max_to_go": 20,
+    "solver_defense_calls": "all four",
+    "mcts_simulations": 512,
+    "mcts_depth": 80,
+    "empirical_seasons": [
+      2021,
+      2022,
+      2023
+    ],
+    "reps": 24,
+    "scenario_pool": {
+      "2": 240,
+      "4": 193
+    },
+    "bootstrap_draws": 2000,
+    "bootstrap_seed": 0
+  },
+  "status": {
+    "complete": 207840,
+    "unsupported": 0,
+    "failed": 0
+  },
+  "results": [
+    {
+      "pair": "half|empirical",
+      "x": "half",
+      "y": "empirical",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.542973127610035,
+      "ci95": [
+        0.5403739479630345,
+        0.5455823129612543
+      ],
+      "x_points": 1.1826388888888886,
+      "points_ci95": [
+        1.1102322048611113,
+        1.2532139756944445
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.5495861586425476,
+        "ci95": [
+          0.5425146656389942,
+          0.5566525958418742
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "half|empirical",
+      "x": "half",
+      "y": "empirical",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.5800410189982729,
+      "ci95": [
+        0.5695164075993092,
+        0.5912132987910189
+      ],
+      "x_points": 0.4271373056994819,
+      "points_ci95": [
+        0.3545903497409326,
+        0.5008662564766838
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.58125,
+        "ci95": [
+          0.561859375,
+          0.601890625
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "possession|empirical",
+      "x": "possession",
+      "y": "empirical",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.536961902136003,
+      "ci95": [
+        0.5346441675508107,
+        0.5393172177229062
+      ],
+      "x_points": 1.0370659722222224,
+      "points_ci95": [
+        0.9738693576388888,
+        1.1027039930555558
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.5390885153456912,
+        "ci95": [
+          0.5315447191661661,
+          0.546891359653015
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "possession|empirical",
+      "x": "possession",
+      "y": "empirical",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.5755073402417962,
+      "ci95": [
+        0.5656303972366149,
+        0.5861938687392055
+      ],
+      "x_points": 0.43037564766839376,
+      "points_ci95": [
+        0.3609644861830742,
+        0.503459628670121
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.58375,
+        "ci95": [
+          0.561875,
+          0.60375
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "epa-possession|empirical",
+      "x": "epa-possession",
+      "y": "empirical",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.5304565042914333,
+      "ci95": [
+        0.5280773622525538,
+        0.532945760922432
+      ],
+      "x_points": 1.0532118055555557,
+      "points_ci95": [
+        0.9829796006944446,
+        1.1257942708333333
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.5312607108668985,
+        "ci95": [
+          0.5239765019610854,
+          0.5384893475338685
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "epa-possession|empirical",
+      "x": "epa-possession",
+      "y": "empirical",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.5398855785837651,
+      "ci95": [
+        0.532543987478411,
+        0.5481986722797928
+      ],
+      "x_points": 1.3441278065630398,
+      "points_ci95": [
+        1.2670525690846286,
+        1.4232512953367875
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.54625,
+        "ci95": [
+          0.5249843750000001,
+          0.56875
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "half_exploit|empirical",
+      "x": "half_exploit",
+      "y": "empirical",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.5477349614172866,
+      "ci95": [
+        0.5451507343326419,
+        0.5505285022334424
+      ],
+      "x_points": 1.3065972222222224,
+      "points_ci95": [
+        1.2401019965277778,
+        1.3813389756944443
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.5543060115933127,
+        "ci95": [
+          0.54648025763305,
+          0.5629183283694588
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "half_exploit|empirical",
+      "x": "half_exploit",
+      "y": "empirical",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.5816601899827288,
+      "ci95": [
+        0.5715673575129534,
+        0.5926705526770293
+      ],
+      "x_points": 0.4585492227979275,
+      "points_ci95": [
+        0.3894537996545769,
+        0.5271049222797926
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.585625,
+        "ci95": [
+          0.56375,
+          0.608765625
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "half_no_prevent|empirical",
+      "x": "half_no_prevent",
+      "y": "empirical",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.5452082681926406,
+      "ci95": [
+        0.5428300855120741,
+        0.547794624458288
+      ],
+      "x_points": 1.2397569444444445,
+      "points_ci95": [
+        1.1704752604166666,
+        1.3133767361111113
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.546593748943631,
+        "ci95": [
+          0.5388045801715566,
+          0.5544294452198236
+        ],
+        "report": "tournament-variants/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "half_no_prevent|empirical",
+      "x": "half_no_prevent",
+      "y": "empirical",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.575183506044905,
+      "ci95": [
+        0.5647101683937825,
+        0.5866809693436962
+      ],
+      "x_points": 0.36971070811744383,
+      "points_ci95": [
+        0.29252752590673575,
+        0.44937661917098454
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.573125,
+        "ci95": [
+          0.553125,
+          0.593125
+        ],
+        "report": "tournament-variants/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "rl|empirical",
+      "x": "rl",
+      "y": "empirical",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.5428879285247378,
+      "ci95": [
+        0.5402868764547312,
+        0.5454514060207655
+      ],
+      "x_points": 1.1801215277777777,
+      "points_ci95": [
+        1.1075347222222223,
+        1.2502669270833333
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.540508152198288,
+        "ci95": [
+          0.5361086320617129,
+          0.5448132913951486
+        ],
+        "report": "rl/margin-0.01/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "rl|empirical",
+      "x": "rl",
+      "y": "empirical",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.5787996545768567,
+      "ci95": [
+        0.5682170228842832,
+        0.5898100172711571
+      ],
+      "x_points": 0.41256476683937826,
+      "points_ci95": [
+        0.3415371329879102,
+        0.48706552245250423
+      ],
+      "dropped_games": 0,
+      "verdict": "Win",
+      "earlier": {
+        "x_score": 0.5925,
+        "ci95": [
+          0.577078125,
+          0.6095937499999999
+        ],
+        "report": "rl/margin-0.01/summary.json",
+        "verdict": "Win"
+      }
+    },
+    {
+      "pair": "possession|half",
+      "x": "possession",
+      "y": "half",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.489459183325346,
+      "ci95": [
+        0.4874054594439339,
+        0.4914117045924516
+      ],
+      "x_points": -0.23107638888888887,
+      "points_ci95": [
+        -0.2948025173611111,
+        -0.16613281250000006
+      ],
+      "dropped_games": 0,
+      "verdict": "Loss",
+      "earlier": {
+        "x_score": 0.4909513324382865,
+        "ci95": [
+          0.48362308162667117,
+          0.4980446279605626
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Loss"
+      }
+    },
+    {
+      "pair": "possession|half",
+      "x": "possession",
+      "y": "half",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.49368523316062174,
+      "ci95": [
+        0.4895293609671848,
+        0.49757124352331605
+      ],
+      "x_points": -0.007772020725388599,
+      "points_ci95": [
+        -0.05268242659758203,
+        0.036493415371329836
+      ],
+      "dropped_games": 0,
+      "verdict": "Loss",
+      "earlier": {
+        "x_score": 0.49625,
+        "ci95": [
+          0.479375,
+          0.513125
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Tie"
+      }
+    },
+    {
+      "pair": "half_exploit|half",
+      "x": "half_exploit",
+      "y": "half",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.4980447847274431,
+      "ci95": [
+        0.4959949121534537,
+        0.5002104115284534
+      ],
+      "x_points": -0.07578125,
+      "points_ci95": [
+        -0.13420572916666668,
+        -0.012237413194444465
+      ],
+      "dropped_games": 0,
+      "verdict": "Tie",
+      "earlier": {
+        "x_score": 0.5008243449897009,
+        "ci95": [
+          0.49294069069713325,
+          0.5090344983454944
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Tie"
+      }
+    },
+    {
+      "pair": "half_exploit|half",
+      "x": "half_exploit",
+      "y": "half",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.498272884283247,
+      "ci95": [
+        0.493142810880829,
+        0.5033476360103628
+      ],
+      "x_points": -0.04717184801381692,
+      "points_ci95": [
+        -0.09315900259067358,
+        -0.0006422711571675597
+      ],
+      "dropped_games": 0,
+      "verdict": "Tie",
+      "earlier": {
+        "x_score": 0.47125,
+        "ci95": [
+          0.45,
+          0.490625
+        ],
+        "report": "tournament-final/summary.json",
+        "verdict": "Loss"
+      }
+    },
+    {
+      "pair": "half_no_prevent|half",
+      "x": "half_no_prevent",
+      "y": "half",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.49620890022361847,
+      "ci95": [
+        0.49430577937163034,
+        0.4981365370759227
+      ],
+      "x_points": -0.12239583333333333,
+      "points_ci95": [
+        -0.18021484375,
+        -0.06769531250000006
+      ],
+      "dropped_games": 0,
+      "verdict": "Loss",
+      "earlier": {
+        "x_score": 0.5024291701598547,
+        "ci95": [
+          0.49571083738901295,
+          0.509329048107605
+        ],
+        "report": "tournament-variants/summary.json",
+        "verdict": "Tie"
+      }
+    },
+    {
+      "pair": "half_no_prevent|half",
+      "x": "half_no_prevent",
+      "y": "half",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.4977871329879102,
+      "ci95": [
+        0.4931455094991365,
+        0.502052299222798
+      ],
+      "x_points": -0.04414939550949914,
+      "points_ci95": [
+        -0.0883014896373057,
+        -0.000971502590673574
+      ],
+      "dropped_games": 0,
+      "verdict": "Tie",
+      "earlier": {
+        "x_score": 0.49375,
+        "ci95": [
+          0.478125,
+          0.508140625
+        ],
+        "report": "tournament-variants/summary.json",
+        "verdict": "Tie"
+      }
+    },
+    {
+      "pair": "rl|half",
+      "x": "rl",
+      "y": "half",
+      "quarter": 2,
+      "scenarios": 240,
+      "games": 11520,
+      "x_score": 0.49987507012532456,
+      "ci95": [
+        0.4997184526122726,
+        0.5000215231527492
+      ],
+      "x_points": -0.003298611111111111,
+      "points_ci95": [
+        -0.008333333333333333,
+        0.0014756944444444438
+      ],
+      "dropped_games": 0,
+      "verdict": "Tie",
+      "earlier": {
+        "x_score": 0.5002106045425476,
+        "ci95": [
+          0.49976695295630896,
+          0.5007047631302802
+        ],
+        "report": "rl/margin-0.01/summary.json",
+        "verdict": "Tie"
+      }
+    },
+    {
+      "pair": "rl|half",
+      "x": "rl",
+      "y": "half",
+      "quarter": 4,
+      "scenarios": 193,
+      "games": 9264,
+      "x_score": 0.4983268566493956,
+      "ci95": [
+        0.4956282383419689,
+        0.5008635578583764
+      ],
+      "x_points": -0.002482728842832469,
+      "points_ci95": [
+        -0.026122625215889463,
+        0.02018836355785836
+      ],
+      "dropped_games": 0,
+      "verdict": "Tie",
+      "earlier": {
+        "x_score": 0.500625,
+        "ci95": [
+          0.49625,
+          0.5050052083333333
+        ],
+        "report": "rl/margin-0.01/summary.json",
+        "verdict": "Tie"
+      }
+    }
+  ]
+}

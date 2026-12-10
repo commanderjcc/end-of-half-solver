@@ -211,12 +211,14 @@ def main() -> None:
     parser.add_argument("--cache-dir", type=Path, default=Path("data/game/tables"))
     parser.add_argument("--season", type=int, default=2024)
     parser.add_argument("--scenarios", type=int, help="per quarter (default 150, quick 40)")
+    parser.add_argument("--scenario-limit", type=int, help="play this many of the drawn scenarios per quarter")
     parser.add_argument("--reps", type=int, help="default 4, quick 2")
     parser.add_argument("--max-to-go", type=int, help="largest yards to go the solvers plan for (default 20, quick 10)")
     parser.add_argument("--quick", action="store_true", help="fewer games and a coarser plan, for fast iteration")
     parser.add_argument("--pairs", default=",".join(f"{x}|{y}" for x, y in PAIRS))
     parser.add_argument("--workers", type=int, default=6)
     parser.add_argument("--seed", type=int, default=2026)
+    parser.add_argument("--paired-seeds", action="store_true", help="reuse scenario/repetition seeds across pairings")
     parser.add_argument("--no-prevent", action="store_true", help="solver coaches never call or plan for Prevent")
     parser.add_argument("--mcts-simulations", type=int, default=512, help="trajectories per MCTS decision")
     parser.add_argument("--mcts-depth", type=int, default=80, help="simulator transitions per trajectory")
@@ -234,6 +236,8 @@ def main() -> None:
             setattr(args, name, value)
     if args.mcts_simulations < 1 or args.mcts_depth < 1:
         parser.error("MCTS simulations and depth must be positive")
+    if args.scenario_limit is not None and not 1 <= args.scenario_limit <= args.scenarios:
+        parser.error("--scenario-limit must be between 1 and --scenarios")
     names = {name for pair in args.pairs.split(",") for name in pair.split("|")}
     if names - COACHES:
         parser.error("unknown coach in --pairs")
@@ -249,12 +253,18 @@ def main() -> None:
     chosen = pd.concat([g.sample(min(args.scenarios, len(g)), random_state=int(rng.integers(1 << 31)))
                         for _, g in pool.groupby("qtr")]).reset_index(drop=True)
     chosen["scenario_id"] = np.arange(len(chosen))
+    if args.scenario_limit is not None:
+        chosen = chosen.groupby("qtr").head(args.scenario_limit)
     tasks = []
     for pair in args.pairs.split(","):
         x, y = pair.split("|")
         for row in chosen.itertuples(index=False):
             for rep in range(args.reps):
-                seed = int(rng.integers(1 << 62))
+                if args.paired_seeds:
+                    game_rng = np.random.default_rng([args.seed, row.scenario_id, rep])
+                    seed = int(game_rng.integers(1 << 62))
+                else:
+                    seed = int(rng.integers(1 << 62))
                 for seat, (a, b) in enumerate(((x, y), (y, x))):
                     tasks.append({"scenario": row._asdict(), "scenario_id": row.scenario_id, "pair": pair,
                                   "seat": seat, "rep": rep, "seed": seed, "a": a, "b": b})
@@ -294,6 +304,10 @@ def main() -> None:
                "exploit_seasons": list(args.exploit_seasons),
                "seed": args.seed, "scenario_pool": {int(q): int(n) for q, n in pool.qtr.value_counts().items()},
                "status": frame.status.value_counts().to_dict(), "results": summarize(frame)}
+    if args.scenario_limit is not None:
+        summary["scenario_limit"] = args.scenario_limit
+    if args.paired_seeds:
+        summary["paired_seeds"] = True
     (args.output / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")
     for r in summary["results"]:
         print(f"Q{r['quarter']} {r['x']:>14} vs {r['y']:<14} score {r['x_score']:.3f} "

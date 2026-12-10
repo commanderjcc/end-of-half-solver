@@ -1,0 +1,98 @@
+{
+ "season": 2024,
+ "scenarios_per_quarter": 100,
+ "reps": 2,
+ "max_to_go": 20,
+ "seconds": 2424,
+ "solver_defense_calls": "all four",
+ "mcts_simulations": 512,
+ "mcts_depth": 80,
+ "seed": 2026,
+ "scenario_pool": {
+  "2": 240,
+  "4": 193
+ },
+ "status": {
+  "complete": 960
+ },
+ "results": [
+  {
+   "pair": "mcts|empirical",
+   "x": "mcts",
+   "y": "empirical",
+   "quarter": 2,
+   "scenarios": 60,
+   "games": 240,
+   "x_score": 0.4746005442871089,
+   "ci95": [
+    0.4603352688821877,
+    0.4886507364051101
+   ],
+   "x_points": -0.8375,
+   "points_ci95": [
+    -1.2751041666666665,
+    -0.42916666666666664
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts|empirical",
+   "x": "mcts",
+   "y": "empirical",
+   "quarter": 4,
+   "scenarios": 60,
+   "games": 240,
+   "x_score": 0.4395833333333333,
+   "ci95": [
+    0.39791666666666664,
+    0.48333333333333334
+   ],
+   "x_points": -0.8333333333333334,
+   "points_ci95": [
+    -1.2709374999999998,
+    -0.37916666666666665
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts|half",
+   "x": "mcts",
+   "y": "half",
+   "quarter": 2,
+   "scenarios": 60,
+   "games": 240,
+   "x_score": 0.4201577429138961,
+   "ci95": [
+    0.40343008384859996,
+    0.43664649145286927
+   ],
+   "x_points": -2.225,
+   "points_ci95": [
+    -2.7125,
+    -1.7247916666666678
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts|half",
+   "x": "mcts",
+   "y": "half",
+   "quarter": 4,
+   "scenarios": 60,
+   "games": 240,
+   "x_score": 0.3875,
+   "ci95": [
+    0.34375,
+    0.43333333333333335
+   ],
+   "x_points": -0.8625,
+   "points_ci95": [
+    -1.2208333333333334,
+    -0.4791666666666667
+   ],
+   "dropped_games": 0
+  }
+ ],
+ "scenario_limit": 60,
+ "paired_seeds": true
+}

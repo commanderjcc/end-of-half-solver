@@ -59,10 +59,12 @@
   \node[anchor=east,font=\small,text=#9!88!black] at (-0.25,#1) {#2};
   \sbar{0}{#1}{#3}{#4}{#5}\sbar{4.85}{#1}{#6}{#7}{#8}}
 % Head-to-head marks vs half, right of a strip: \hres{y}{Q2 result}{Q4 result}, result in tie/loss/self.
-\def\hctie{ink}\def\hcloss{grey}
+\def\hctie{ink}\def\hcloss{grey}\def\hcsmall{grey}
 \newcommand{\hres}[3]{%
   \node[font=\footnotesize\bfseries,text=\csname hc#2\endcsname] at (10.4,#1) {#2};
   \node[font=\footnotesize\bfseries,text=\csname hc#3\endcsname] at (11.4,#1) {#3};}
+% Source run of a strip row, right of the head-to-head marks: \srun{y}{text}.
+\newcommand{\srun}[2]{\node[muted,font=\scriptsize,anchor=west] at (12.0,#1) {#2};}
 % Run tag right of a strip row: \stag{y}{text}.
 \newcommand{\stag}[2]{\node[muted,font=\scriptsize,anchor=west] at (9.95,#1) {#2};}
 \newcommand{\striplegend}{\fine{Score of X vs Y: X's average win probability over both seats. 0.50 is even. Bars: 95\% CI.}}
@@ -160,7 +162,7 @@
 % 6 strip: WP possession vs empirical
 \begin{tikzpicture}[x=0.78cm,y=1cm]
   \stripaxes{0}
-  \srow{0}{WP possession vs empirical}{0.539}{0.532}{0.547}{0.584}{0.562}{0.604}{ink}
+  \srow{0}{WP possession vs empirical}{0.537}{0.535}{0.539}{0.576}{0.566}{0.586}{ink}
 \end{tikzpicture}
 % 7 strip: MCTS
 \begin{tikzpicture}[x=0.86cm,y=1cm]
@@ -170,26 +172,33 @@
   \srow{-1.0}{MCTS-EPA vs empirical}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{ink}
   \srow{-1.5}{MCTS-EPA vs \coach{half}}{0.465}{0.451}{0.479}{0.435}{0.390}{0.481}{ink}
 \end{tikzpicture}
-% 8 strip: half head to head
+% 8 strip: half head to head. Top three rows and EPA possession vs empirical: large run. The rest: final tournament.
 \begin{tikzpicture}[x=0.8cm,y=1cm]
   \stripaxes{-2.4}
   \node[ink,font=\small\bfseries,anchor=south] at (10.9,0.95) {vs \coach{half}};
   \foreach \x/\q in {10.4/Q2,11.4/Q4}{\node[ink,font=\scriptsize\bfseries] at (\x,0.75) {\q};}
-  \draw[rule] (9.9,0.45) -- (11.9,0.45);
-  \srow{0}{\coach{\textbf{half}}}{0.550}{0.543}{0.557}{0.581}{0.562}{0.602}{kernel}\node[font=\footnotesize\bfseries,muted] at (10.9,0) {reference};
-  \srow{-0.4}{\coach{half\_exploit}}{0.554}{0.546}{0.563}{0.586}{0.564}{0.609}{good}\hres{-0.4}{tie}{loss}
-  \srow{-0.8}{WP possession}{0.539}{0.532}{0.547}{0.584}{0.562}{0.604}{ink}\hres{-0.8}{loss}{tie}
-  \srow{-1.2}{EPA possession}{0.531}{0.524}{0.538}{0.546}{0.525}{0.569}{ink}\hres{-1.2}{loss}{loss}
-  \srow{-1.6}{EPA one-snap}{0.527}{0.520}{0.534}{0.517}{0.498}{0.537}{ink}\hres{-1.6}{loss}{loss}
-  \srow{-2.0}{MCTS-EPA}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{muted}\hres{-2.0}{loss}{loss}
-  \srow{-2.4}{MCTS, rollouts}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}\hres{-2.4}{loss}{loss}
+  \node[ink,font=\scriptsize\bfseries,anchor=west] at (12.0,0.75) {run};
+  \draw[rule] (9.9,0.45) -- (13.9,0.45);
+  \srow{0}{\coach{\textbf{half}}}{0.543}{0.540}{0.546}{0.580}{0.570}{0.591}{kernel}\node[font=\footnotesize\bfseries,muted] at (10.9,0) {reference};\srun{0}{large}
+  \srow{-0.4}{\coach{half\_exploit}}{0.548}{0.545}{0.551}{0.582}{0.572}{0.593}{good}\hres{-0.4}{tie}{tie}\srun{-0.4}{large}
+  \srow{-0.8}{WP possession}{0.537}{0.535}{0.539}{0.576}{0.566}{0.586}{ink}\hres{-0.8}{loss}{small}\srun{-0.8}{large}
+  \srow{-1.2}{EPA possession}{0.530}{0.528}{0.533}{0.540}{0.533}{0.548}{ink}\hres{-1.2}{loss}{loss}\srun{-1.2}{both}
+  \srow{-1.6}{EPA one-snap}{0.527}{0.520}{0.534}{0.517}{0.498}{0.537}{ink}\hres{-1.6}{loss}{loss}\srun{-1.6}{final}
+  \srow{-2.0}{MCTS-EPA}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{muted}\hres{-2.0}{loss}{loss}\srun{-2.0}{final}
+  \srow{-2.4}{MCTS, rollouts}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}\hres{-2.4}{loss}{loss}\srun{-2.4}{final}
 \end{tikzpicture}
-% 9 strip: attempts to beat half
+% 9 strip: attempts to beat half, large run
 \begin{tikzpicture}[x=0.68cm,y=1cm]
   \stripaxes{-1.0}
-  \srow{0}{\coach{half\_exploit} vs \coach{half}}{0.501}{0.493}{0.509}{0.471}{0.450}{0.491}{good}\stag{0}{final tournament}
-  \srow{-0.5}{no Prevent vs \coach{half}}{0.502}{0.496}{0.509}{0.494}{0.478}{0.508}{ink}\stag{-0.5}{separate run}
-  \srow{-1.0}{\coach{rl} vs \coach{half}}{0.500}{0.500}{0.501}{0.501}{0.496}{0.505}{blue}\stag{-1.0}{separate run}
+  \srow{0}{\coach{half\_exploit} vs \coach{half}}{0.498}{0.496}{0.500}{0.498}{0.493}{0.503}{good}
+  \srow{-0.5}{no Prevent vs \coach{half}}{0.496}{0.494}{0.498}{0.498}{0.493}{0.502}{ink}
+  \srow{-1.0}{\coach{rl} vs \coach{half}}{0.500}{0.500}{0.500}{0.498}{0.496}{0.501}{blue}
+  \begin{scope}[xshift=1.1cm]
+    \node[ink,font=\small\bfseries,anchor=south] at (10.9,0.95) {result};
+    \foreach \x/\q in {10.4/Q2,11.4/Q4}{\node[ink,font=\scriptsize\bfseries] at (\x,0.75) {\q};}
+    \draw[rule] (9.9,0.45) -- (11.9,0.45);
+    \hres{0}{tie}{tie}\hres{-0.5}{loss}{tie}\hres{-1.0}{tie}{tie}
+  \end{scope}
 \end{tikzpicture}
 % 10 offense mix bars
 \begin{tikzpicture}[x=1cm,y=1cm,font=\small]
@@ -212,5 +221,44 @@
   \node[anchor=east] at (-0.9,-2.0) {up 3};
   \foreach \i in {0,...,5}{\node[c,fill=goodsoft,draw=good,text=ink] at (\i*1.4,-2.0) {run};}
   \foreach \i in {6,7}{\node[c,fill=muted,text=white] at (\i*1.4,-2.0) {kneel};}
+\end{tikzpicture}
+% 12 Prevent share across 16 posterior kernels. reports/kernel-uncertainty/summary.json prevent.Q2/Q4
+\begin{tikzpicture}[x=0.105cm,y=1cm,font=\small]
+  \foreach \v in {0,25,50,75,100}{
+    \draw[rule] (\v,0.75) -- (\v,-1.6);
+    \node[muted,font=\scriptsize] at (\v,-1.8) {\v\%};}
+  \node[ink,font=\small\bfseries,anchor=south] at (50,1.0) {Prevent share of the defense's scrimmage calls, sampled 2025 states};
+  \foreach \y/\q/\lo/\hi/\fit/\nfl/\draws in {
+      0/Q2/16.5/90.6/59.6/3.2/{18.0,60.1,45.7,39.7,72.8,32.8,41.4,17.2,90.6,18.4,71.8,20.2,16.5,65.7,47.5,64.8},
+      -1.1/Q4/12.5/89.0/68.1/5.6/{21.9,63.8,58.0,46.0,81.2,36.9,32.8,15.5,89.0,12.5,68.6,22.5,17.3,69.7,59.2,67.5}}{
+    \node[ink,font=\small\bfseries,anchor=east] at (-4,\y) {\q};
+    \fill[rule] (\lo,\y-0.17) rectangle (\hi,\y+0.17);
+    \foreach \d in \draws {\fill[muted] (\d,\y) circle (2.1pt);}
+    \node[muted,font=\scriptsize,anchor=north] at (\lo,\y-0.18) {\lo\%};
+    \node[muted,font=\scriptsize,anchor=north] at (\hi,\y-0.18) {\hi\%};
+    \draw[kernel,line width=1.6pt] (\fit,\y-0.3) -- (\fit,\y+0.3);
+    \node[kerntxt,font=\footnotesize\bfseries,anchor=south] at (\fit,\y+0.3) {fitted \fit\%};
+    \fill[blue] (\nfl,\y) circle (3pt);
+  }
+  \fill[blue] (8,-2.35) circle (3pt); \node[blue,font=\footnotesize\bfseries,anchor=west] at (9.5,-2.35) {NFL labels, 3 to 6\%};
+  \fill[rule] (40,-2.5) rectangle (48,-2.2); \node[muted,font=\footnotesize,anchor=west] at (49.5,-2.35) {range};
+  \fill[muted] (64,-2.35) circle (2.1pt); \node[muted,font=\footnotesize,anchor=west] at (65.5,-2.35) {one of 16 posterior kernels};
+\end{tikzpicture}
+% 13 real-game validation: bin effects. reports/real-game-validation/summary.json figure_bins
+\begin{tikzpicture}[x=1.6cm,y=0.95cm,font=\small]
+  \foreach \v in {0,-1,-2,-3,-4,-5,-6}{
+    \draw[rule] (-0.5,\v) -- (6.5,\v);
+    \node[muted,font=\scriptsize,anchor=east] at (-0.55,\v) {\v};}
+  \draw[ink,thick] (-0.5,0) -- (6.5,0);
+  \foreach \x/\l/\e/\lo/\hi in {0/0/0/0/0, 1/0 to 0.25/-0.252/-0.427/-0.077, 2/0.25 to 0.5/-0.650/-0.958/-0.342,
+      3/0.5 to 1/-0.682/-1.092/-0.272, 4/1 to 2/-0.855/-1.459/-0.250, 5/2 to 4/-1.442/-2.323/-0.560, 6/4+/-4.237/-5.678/-2.796}{
+    \draw[kernel,line width=1.3pt] (\x,\lo) -- (\x,\hi);
+    \draw[kernel,line width=1.3pt] (\x-0.08,\lo) -- (\x+0.08,\lo);
+    \draw[kernel,line width=1.3pt] (\x-0.08,\hi) -- (\x+0.08,\hi);
+    \filldraw[fill=white,draw=kernel,line width=1.1pt] (\x,\e) circle (2.4pt);
+    \node[ink,font=\footnotesize] at (\x,0.55) {\l};}
+  \node[ink,font=\footnotesize\bfseries] at (3,1.05) {regret of the real call against \coach{half}, WP points};
+  \node[ink,font=\footnotesize\bfseries,rotate=90] at (-1.45,-3) {nflverse WP change, WP points};
+  \node[muted,font=\scriptsize,align=left,anchor=north west] at (-0.4,-5.3) {relative to zero-regret calls,\\state controls, 95\% CI by game};
 \end{tikzpicture}
 \end{document}

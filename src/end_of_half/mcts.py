@@ -121,8 +121,9 @@ class MCTSCoach:
     def _continuation(self, quarter: int, receives: bool) -> Continuation:
         key = quarter, receives
         if key not in self._continuations:
+            # A live special-teams decision can round down to clock index zero.
             self._continuations[key] = self.continuation_class(self.planner.laws(quarter), self.planner.leaf,
-                                                               receives)
+                                                               receives, kick_at_zero=True)
         return self._continuations[key]
 
     def _end(self, quarter: int, margin: int, receives: bool) -> float:

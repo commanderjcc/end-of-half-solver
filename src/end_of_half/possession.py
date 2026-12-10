@@ -68,10 +68,12 @@ class Continuation:
       possessions' values at the same clock second depend on each other.
     """
 
-    def __init__(self, laws: PlanningLaws, leaf: Leaf, receives_second_half: bool, solved: HalfGame | None = None):
+    def __init__(self, laws: PlanningLaws, leaf: Leaf, receives_second_half: bool, solved: HalfGame | None = None,
+                 *, kick_at_zero: bool = False):
         self.laws, self.leaf, self.receives = laws, leaf, bool(receives_second_half)
         self.q, self.horizon = laws.quarter, laws.horizon
         self.solved = solved
+        self.kick_at_zero = kick_at_zero
         self.now = laws.horizon if solved is None else 0  # tables are filled up to this clock second
         self.min_punt_seconds = 0 if solved is None else 1
         self.t = np.arange(laws.horizon + 1)
@@ -226,7 +228,8 @@ class Continuation:
             mask = atoms.points == pts
             out += np.einsum("tnab,n->tab", self._rare_kick_score(margin, int(pts), o_kicks)[idx[:, mask]],
                              atoms.probability[mask])
-        out[ts == 0] = self.end(margin)  # a score at 0:00 ends the half after its try: no kickoff
+        if not self.kick_at_zero:  # a score at 0:00 ends the half after its try
+            out[ts == 0] = self.end(margin)
         return out
 
     def _rare_kick_score(self, margin: int, kicker_points: int, kicker_is_o: bool) -> np.ndarray:

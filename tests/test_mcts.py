@@ -10,6 +10,7 @@ from test_game import leaf, synthetic_params
 
 from end_of_half.coaches import Planner
 from end_of_half.epa import SCALE
+from end_of_half.laws import KickAtoms
 from end_of_half.mcts import _UCB, EPAMCTSCoach, MCTSCoach, SearchResult, _Bandit
 from end_of_half.play import HalfContext, play_half
 
@@ -192,6 +193,21 @@ def epa_coach():
     planner = Planner(params, Models.load(), EPALeaf(expected_points), defense_calls=("balanced_zone",),
                       game_class=EPAGame)
     return EPAMCTSCoach(planner, ScrimmageKernel({}, None, params), simulations=1024)
+
+
+def test_rounded_zero_preserves_scoring_kick_outcomes(coach, epa_coach, monkeypatch):
+    # A live free kick with a positive clock can round to index zero during search.
+    safety = KickAtoms(receiving=np.array([True]), yardline=np.array([0]), points=np.array([-2]),
+                       seconds=np.array([1]), probability=np.array([1.0]), blocked=np.array([False]))
+    context = HalfContext(4)
+    start = replace(state(), phase="free_kick", offense_score=2, seconds_remaining=0.25)
+    for template, expected in ((coach, 0.0), (epa_coach, 0.5 - 2 / SCALE)):
+        laws = template.planner.laws(4)
+        laws = replace(laws, kickoffs={**laws.kickoffs, "safety": safety})
+        monkeypatch.setattr(template.planner, "laws", lambda quarter, laws=laws: laws)
+        search = type(template)(template.planner, template.kernel)
+        assert search._value(context, start, start.offense) == pytest.approx(expected)
+    assert epa_coach.planner.game(4, 0, False).cont.free_kick(0)[0, 0, 0] == pytest.approx(0.5 - 2 / SCALE)
 
 
 def test_epa_search_scores_new_nodes_without_rollouts(epa_coach, monkeypatch):

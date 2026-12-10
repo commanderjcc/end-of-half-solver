@@ -143,5 +143,5 @@ class EPAGame(PossessionGame):
     def __init__(self, laws, leaf, margin, receives_second_half=False, **kwargs):
         key = (id(laws), id(leaf), bool(receives_second_half))
         if key not in self._shared:
-            self._shared[key] = EPAContinuation(laws, leaf, receives_second_half)
+            self._shared[key] = EPAContinuation(laws, leaf, receives_second_half, kick_at_zero=True)
         super().__init__(laws, leaf, margin, receives_second_half, **kwargs)

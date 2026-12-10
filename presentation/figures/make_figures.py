@@ -30,7 +30,7 @@ if fira:
             font_manager.fontManager.addfont(str(path))
     plt.rcParams["font.family"] = "Fira Sans"
 plt.rcParams.update({
-    "font.size": 13, "axes.spines.top": False, "axes.spines.right": False,
+    "font.size": 14, "axes.spines.top": False, "axes.spines.right": False,
     "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
     "text.color": INK, "pdf.fonttype": 42,
 })
@@ -44,14 +44,14 @@ def drill() -> None:
     deep = [row[3] > 0.5 for row in full["offense"]]
     switch = deep.index(True)  # first clock at which the pure call is deep
 
-    fig, ax = plt.subplots(figsize=(7.2, 4.0), layout="constrained")
+    fig, ax = plt.subplots(figsize=(5.6, 3.4), layout="constrained")
     ax.plot(t, [100 * v for v in no_prevent["value"]], color=MUTED, lw=1.6, ls=(0, (4, 3)))
     ax.plot(t[: switch + 1], value[: switch + 1], color=INK, lw=3.2, solid_capstyle="round")
     ax.plot(t[switch:], value[switch:], color=ACCENT, lw=3.2, solid_capstyle="round")
     ax.text(97, value[4] - 3.2, "short pass", color=INK, ha="center", va="top", fontsize=14, weight="semibold")
     ax.text(45, value[15] - 3.2, "deep pass", color=ACCENT, ha="center", va="top", fontsize=14, weight="semibold")
     ax.text(118, 100 * no_prevent["value"][0] + 1.2, "without Prevent (32.9%)", color=MUTED,
-            ha="left", va="bottom", fontsize=11)
+            ha="left", va="bottom", fontsize=13)
     ax.set(xlim=(122, 0), ylim=(0, 38), xlabel="seconds left at the snap",
            ylabel="offense win probability (%)")
     ax.set_xticks([120, 90, 60, 30, 0])
@@ -63,7 +63,7 @@ def drill() -> None:
 def prevent_usage() -> None:
     s = json.loads((ROOT / "reports/insights/summary.json").read_text())
     bins = ("91–120 s", "61–90 s", "31–60 s", "1–30 s")
-    fig, axes = plt.subplots(1, 2, figsize=(6.2, 3.7), layout="constrained", sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(5.0, 3.4), layout="constrained", sharey=True)
     for ax, q in zip(axes, ("Q2", "Q4"), strict=True):
         cells = [s[q]["clock_bin"][b] for b in bins]
         x = range(len(bins))
@@ -72,17 +72,17 @@ def prevent_usage() -> None:
         ax.bar([i - 0.19 for i in x], model, width=0.36, color=ACCENT)
         ax.bar([i + 0.19 for i in x], nfl, width=0.36, color=MUTED)
         for i in x:
-            ax.text(i - 0.19, model[i] + 1.5, f"{model[i]:.0f}", ha="center", va="bottom", fontsize=11,
+            ax.text(i - 0.19, model[i] + 1.5, f"{model[i]:.0f}", ha="center", va="bottom", fontsize=12,
                     color=ACCENT)
-            ax.text(i + 0.19, nfl[i] + 1.5, f"{nfl[i]:.0f}", ha="center", va="bottom", fontsize=10,
+            ax.text(i + 0.19, nfl[i] + 1.5, f"{nfl[i]:.0f}", ha="center", va="bottom", fontsize=12,
                     color=MUTED)
-        ax.set_xticks(list(x), ["2:00", "1:30", "1:00", "0:30"], fontsize=11)
+        ax.set_xticks(list(x), ["2:00", "1:30", "1:00", "0:30"], fontsize=12)
         ax.set_title(q, loc="left", fontsize=14, weight="semibold")
         ax.set_ylim(0, 100)
         ax.set_yticks([0, 50, 100])
         ax.tick_params(axis="x", length=0)
     axes[0].set_ylabel("Prevent share of snaps (%)")
-    axes[0].text(-0.4, 92, "half solver", color=ACCENT, fontsize=12, weight="semibold")
+    axes[0].text(-0.4, 92, "half", color=ACCENT, fontsize=12, weight="semibold")
     axes[0].text(-0.4, 82, "NFL labels", color=MUTED, fontsize=12, weight="semibold")
     fig.supxlabel("30-second window starting at", fontsize=12, color=INK)
     fig.savefig(OUT / "prevent_usage.pdf")

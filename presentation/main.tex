@@ -27,10 +27,11 @@
 \newcommand{\coach}[1]{\texttt{#1}}
 
 % ---- signature: the score strip. One axis 0.36--0.62, the 0.500 line, Q2 | Q4 ----
-% \srow{y}{label}{q2}{q2lo}{q2hi}{q4}{q4lo}{q4hi}{colour}; lo=hi means no CI reported.
+% \srow{y}{label}{q2}{q2lo}{q2hi}{q4}{q4lo}{q4hi}{colour}. A CI below 0.36 ends in an arrow at the axis.
+% Values sit in a fixed column right of each panel so they never collide with the 0.50 line.
 \newcommand{\stripx}[1]{(#1-0.36)*14}
 \newcommand{\stripaxes}[1]{% #1 = lowest y
-  \foreach \off/\q in {0/Q2, 4.3/Q4}{
+  \foreach \off/\q in {0/Q2, 4.85/Q4}{
     \draw[rule] (\off,0.45) -- (\off+3.64,0.45);
     \draw[ink,thick] ({\off+\stripx{0.5}},0.6) -- ({\off+\stripx{0.5}},#1-0.35);
     \foreach \v in {0.40,0.45,0.55,0.60}{
@@ -39,16 +40,21 @@
     \node[ink,font=\scriptsize\bfseries] at ({\off+\stripx{0.5}},0.75) {0.50};
     \node[ink,font=\small\bfseries,anchor=south] at ({\off+1.82},0.95) {\q};}
 }
+\newcommand{\sbar}[5]{% offset, y, value, lo, hi; colour in \scol
+  \pgfmathsetmacro\sblo{max(#4,0.36)}%
+  \pgfmathtruncatemacro\sbcut{(#4<0.36)?1:0}%
+  \ifnum\sbcut=1
+    \draw[\scol,line width=1.6pt,-{Stealth[length=6pt,width=7pt]}] ({#1+\stripx{#5}},#2) -- ({#1+\stripx{\sblo}-0.05},#2);
+  \else
+    \draw[\scol,line width=1.6pt] ({#1+\stripx{#4}},#2) -- ({#1+\stripx{#5}},#2);
+  \fi
+  \fill[\scol] ({#1+\stripx{#3}},#2) circle (2.6pt);
+  \node[\scol,font=\footnotesize,anchor=west] at ({#1+3.7},#2) {#3};}
 \newcommand{\srow}[9]{%
+  \def\scol{#9}%
   \node[anchor=east,font=\small,#9] at (-0.25,#1) {#2};
-  \draw[#9,line width=1.6pt] ({\stripx{#4}},#1) -- ({\stripx{#5}},#1);
-  \fill[#9] ({\stripx{#3}},#1) circle (2.6pt);
-  \node[#9,font=\scriptsize,anchor=west] at ({\stripx{#5}+0.04},#1) {#3};
-  \draw[#9,line width=1.6pt] ({4.3+\stripx{#7}},#1) -- ({4.3+\stripx{#8}},#1);
-  \fill[#9] ({4.3+\stripx{#6}},#1) circle (2.6pt);
-  \node[#9,font=\scriptsize,anchor=west] at ({4.3+\stripx{#8}+0.04},#1) {#6};
-}
-\newcommand{\stripnote}{\src{Score of X vs Y: average end-of-half win probability of X over both seats, same seeds. 0.55 $\approx$ +5 pp. Bars: 95\% scenario-bootstrap CI.}}
+  \sbar{0}{#1}{#3}{#4}{#5}\sbar{4.85}{#1}{#6}{#7}{#8}}
+\newcommand{\stripnote}{\src{Score of X vs Y: average end-of-half win probability of X over both seats, same seeds. Q2: modeled win probability at halftime; Q4: win 1, regulation tie \textonehalf. 0.55 $\approx$ +5 pp. Bars: 95\% scenario-bootstrap CI.}}
 
 \title{Coaching the last two minutes as a game between two head coaches}
 \author{Josh Christensen}
@@ -90,27 +96,29 @@
           defense: Prevent $\cdot$ aggressive $\cdot$ bal.\ man $\cdot$ bal.\ zone};
         \node[box,below=0.25cm of snap] (dead) {\textbf{Every running-clock dead ball}\\
           timeout? (offense first, then defense)\\ then tempo: hurry $\cdot$ normal $\cdot$ drain};
-        \node[box,below=0.25cm of dead] (score) {\textbf{After a score}\\
-          extra point or two-point try $\to$ deep or onside kickoff};
+        \node[box,below=0.25cm of dead] (score) {\textbf{After a touchdown}, choose the try: extra point or two\\
+          \textbf{At a kickoff}, choose the kick: deep or onside};
         \draw[accent,line width=2pt] ($(snap.north west)+(-0.12,0)$) -- ($(score.south west)+(-0.12,0)$);
       \end{tikzpicture}
     \end{column}
   \end{columns}
-  \note{Two coaches, each trying to win. Chance is the simulator. The question: what does equilibrium coaching look like, and how much does it gain over what NFL coaches do?}
+  \note{Two coaches, each trying to win. Chance is the simulator. The question: what does solved coaching look like, and how much does it gain over what NFL coaches do?}
 \end{frame}
 
 % ---------------------------------------------------------------- 3 headline
-\begin{frame}{Equilibrium coaching gains several points of win probability over real coaches}
+\begin{frame}{In simulation, solving the whole half adds 4--8 points of win probability over NFL habits}
   \centering
-  \vspace{1.2em}
+  \vspace{0.8em}
   {\fontsize{60}{64}\selectfont\bfseries\color{accent} +4 to +8 pp}\par
-  \vspace{0.6em}
-  {\large end-of-half win probability, best solver vs replayed NFL behavior\par}
+  \vspace{0.5em}
+  {\large \coach{half} vs a fitted NFL policy, simulated 2024 situations\par}
   \vspace{0.4em}
-  {\color{muted} \coach{half} vs empirical: 0.543 in Q2, 0.578 in Q4 \quad(2024 situations, simulated)\par}
-  \vspace{1em}
+  {Q2: 0.543 [0.535, 0.550] \qquad Q4: 0.578 [0.556, 0.602]\par}
+  \vspace{0.3em}
+  {\small\color{muted} Q2 scores modeled win probability at halftime; Q4 scores win 1, regulation tie \textonehalf.\par}
+  \vspace{0.8em}
   \PENDING{update to final best coach and round-robin score -- final-tournament.md}
-  \src{Swapping in the solver moves that team's win probability by about (score − 0.5): 0.543 ≈ +4 pp, 0.578 ≈ +8 pp. Conditional on the fitted simulator.}
+  \src{The fitted NFL policy (``empirical'') plays observed call, tempo and timeout frequencies by situation; it never spikes, goes for two or kicks onside. Score $-$ 0.5 $\approx$ change in that team's win probability. Conditional on the fitted simulator.}
 \end{frame}
 
 % ---------------------------------------------------------------- 4 baseball idea
@@ -146,32 +154,32 @@
       Stochastic, zero-sum, perfect information; utility 1 if the home team wins.\\[0.6em]
       Choices \emph{alternate}: batter, then pitcher, then chance (the plate appearance).\\[0.6em]
       Too big to solve, so they build \textbf{AI managers} that approximate it and rank them in a simulated tournament.\\[0.6em]
-      {\color{muted}\scriptsize
-      Melville, Mott, Archibald, Grimsman. \emph{An Extensive Investigation of Strategies in Baseball}. MIT Sloan SSAC 2025.\\[0.2em]
-      Mott, Bradshaw, Grimsman, Archibald. \emph{The Impacts of Increasingly Complex Matchup Models on Baseball Win Probability}. arXiv:2511.17733: a better matchup model is worth about one extra win per 162 games.}
+      {\footnotesize
+      \textbf{Game:} Melville, Mott, Archibald, Grimsman, \emph{An Extensive Investigation of Strategies in Baseball}, MIT Sloan SSAC 2025.\\[0.3em]
+      \textbf{Chance law:} Mott, Bradshaw, Grimsman, Archibald, \emph{Increasingly Complex Matchup Models}, arXiv:2511.17733. In postseason simulations scaled to 162 games, a better matchup model is worth about one extra win.}
     \end{column}
   \end{columns}
-  \note{Credit: Tristan, Will and Grimsman's matchup model plus extensive-form game idea. Their toy example: pinch hit Sanchez (70\% HR) for Thomas (30\%) gives 0.7.}
+  \note{Credit: Will Melville, Tristan Mott and David Grimsman, with Christopher Archibald on the extensive-form paper and Caleb Bradshaw on the matchup paper. First paper: the game and the AI managers, with a matchup model at the chance nodes. Second paper: compares richer matchup models; the one-win figure assumes otherwise optimal play and treats the simulator as ground truth. Toy example: pinch hit Sanchez (70\% HR) for Thomas (30\%) gives 0.7.}
 \end{frame}
 
 % ---------------------------------------------------------------- 5 baseball tournament
-\begin{frame}{In their AI World Series, solving deeper beat a one-batter lookahead and MCTS lost}
+\begin{frame}{In their AI World Series, deeper solvers beat a one-batter lookahead; MCTS did not qualify}
   \begin{columns}[c]
-    \begin{column}{0.55\textwidth}
-      \centering
-      \begin{tabular}{@{}lrr@{}}
+    \begin{column}{0.6\textwidth}
+      \centering\small
+      \begin{tabular}{@{}lrrr@{}}
         \toprule
-        AI manager vs Lindsey & games & win pct \\
+        AI manager vs Lindsey & games & win pct & $p$ \\
         \midrule
-        Deep Lindsey (3 batters) & 1,000 & 0.533 \\
-        MCTS (random rollouts) & 1,000 & \textcolor{accent}{0.483} \\
-        Half game (runs) & 130,000 & 0.563 \\
-        \textbf{Pseudo-full game} & 80,000 & \textbf{0.571} \\
+        Deep Lindsey (3 batters) & 1,000 & 0.533 & .020 \\
+        MCTS (random rollouts) & 1,000 & \textcolor{muted}{0.483} & \textcolor{muted}{.148} \\
+        Half game (runs) & 130,000 & 0.563 & $<$.01 \\
+        \textbf{Pseudo-full game} & 80,000 & \textbf{0.571} & $<$.01 \\
         \bottomrule
       \end{tabular}\\[1em]
-      {\small Final: pseudo-full beat half game 643--637 (50.2\%).}
+      {\small Final: pseudo-full vs half game 643--637 (50.2\%, $p=.44$) -- a coin flip.}
     \end{column}
-    \begin{column}{0.42\textwidth}
+    \begin{column}{0.37\textwidth}
       \small
       \textbf{Lindsey} = expectiminimax one plate appearance ahead, scored with a win-probability table.\\[0.6em]
       Validated on 2,296 real 2023 games: the manager closer to Lindsey won \textbf{52.7\%} ($p=0.0045$).\\[0.6em]
@@ -205,16 +213,17 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 7 data
-\begin{frame}{172,696 snaps from 1,424 games -- but nearly every defensive call is inferred}
+\begin{frame}{172,696 snaps from 1,424 games -- but most defensive calls are inferred}
   \begin{columns}[c]
     \begin{column}{0.58\textwidth}
       \includegraphics[width=\linewidth]{figures/label_sources.pdf}
     \end{column}
     \begin{column}{0.40\textwidth}
       \small
-      nflverse play-by-play 2021--25, labels from FTN charting, Big Data Bowl tracking with PFF coverage, Next Gen Stats.\\[0.6em]
-      Missing calls filled by classifiers fit on observed labels, kept as \textbf{soft probabilities}.\\[0.6em]
-      Prevent comes from a rule (last 2:00, deep field position); film check on 40 plays: 82\% precision, 74\% recall.\\[0.6em]
+      {\footnotesize nflverse play-by-play 2021--25; labels from FTN charting, Big Data Bowl tracking, Next Gen Stats.}\\[0.4em]
+      Missing calls kept as \textbf{soft probabilities}:\\[0.2em]
+      {\footnotesize\textbf{Offense}: screen imputer; short vs deep from a first-read depth model (uses realized timing).\\[0.2em]
+      \textbf{Defense}: three-class imputer from personnel, formation, coverage; Prevent from late-half context + alignment (film check, 40 selected plays: 82\% precision, 74\% recall).}\\[0.4em]
       {\color{muted}Fit 2022--23 $\cdot$ validate 2024 $\cdot$ test 2025}
     \end{column}
   \end{columns}
@@ -229,15 +238,16 @@
   {\small\color{muted} offense call $o$ (4) × defense call $d$ (4) × field band $f$ (7); each block's spread $\sim$ HalfNormal(1)\par}
   \vspace{1em}
   \begin{tikzpicture}[font=\small,
-      st/.style={draw=rule,rounded corners=2pt,align=center,inner sep=5pt,minimum height=1.5cm,text width=3.7cm}]
-    \node[st] (m) {\textbf{mechanism}\\ordinary $\cdot$ incomplete $\cdot$ sack $\cdot$ INT $\cdot$ lost fumble};
-    \node[st,right=0.5cm of m] (g) {\textbf{gain}\\17 yardage bins, $-99\ldots+99$};
+      st/.style={draw=rule,rounded corners=2pt,align=center,inner sep=5pt,minimum height=1.5cm,text width=4.0cm}]
+    \node[st] (m) {\textbf{mechanism}\\ordinary $\cdot$ incomplete\\sack $\cdot$ INT $\cdot$ lost fumble};
+    \node[st,right=0.5cm of m] (g) {\textbf{gain}\\17 yardage bins, \mbox{$-$99 to +99}};
     \node[st,right=0.5cm of g,draw=accent] (t) {\textbf{TD / safety}\\gain reaches the goal line (censored tail)};
     \draw[-{Stealth},muted] (m) -- (g); \draw[-{Stealth},muted] (g) -- (t);
   \end{tikzpicture}\\[1.2em]
-  \begin{minipage}{0.86\textwidth}\small
-    Each snap's likelihood sums over all 16 call pairs, weighted by its soft labels. NUTS: 4 chains $\times$ 1,000 draws, no divergences. Empty cells (Prevent!) shrink toward the main effects -- regularization, not evidence.
+  \begin{minipage}{0.86\textwidth}\small\raggedright
+    Each snap adds weighted log-likelihoods over all 16 call pairs; weight = offense soft label $\times$ defense soft label. Empty cells (Prevent!) shrink toward the main effects -- regularization, not evidence.
   \end{minipage}
+  \note{Fit with NumPyro NUTS: 4 chains $\times$ 1,000 draws, no divergences.}
 \end{frame}
 
 % ---------------------------------------------------------------- 9 accuracy
@@ -269,15 +279,14 @@
 % ---------------------------------------------------------------- 10 calibration
 \begin{frame}{Kernel and side models match held-out rates}
   \begin{columns}[c]
-    \begin{column}{0.58\textwidth}
+    \begin{column}{0.64\textwidth}
       \includegraphics[width=\linewidth]{figures/easy_scorecard.pdf}
     \end{column}
-    \begin{column}{0.38\textwidth}
-      {\fontsize{34}{38}\selectfont\bfseries\color{accent}99.5\%\par}
-      {\small of held-out snaps: the simulator gets the next down, distance, yard line and score right\par}
-      \vspace{1em}
-      {\fontsize{34}{38}\selectfont\bfseries\color{accent}2.9 s\par}
-      {\small CRPS of the between-play clock runoff (placeholder model: 6.0 s)\par}
+    \begin{column}{0.32\textwidth}
+      {\fontsize{34}{38}\selectfont\bfseries\color{accent}2.92 s\par}
+      {\small CRPS of the between-play clock runoff, all 2025 running- and ready-restart snaps\par}
+      \vspace{0.6em}
+      {\small vs \textbf{6.08 s} for a 30-second placeholder\par}
     \end{column}
   \end{columns}
 \end{frame}
@@ -299,7 +308,7 @@
       mn/.style={regular polygon,regular polygon sides=3,shape border rotate=180,draw=ink,inner sep=1.2pt,minimum size=0.65cm},
       ch/.style={circle,draw=accent,fill=accentsoft,thick,minimum size=0.5cm}]
     % baseball
-    \node[font=\bfseries] at (0,1.0) {Baseball: alternate};
+    \node[font=\bfseries] at (0,1.35) {Baseball: alternate};
     \node[mx] (b) at (0,0) {};
     \node[mn] (p) at (0,-1.3) {};
     \node[ch] (c) at (0,-2.6) {};
@@ -308,7 +317,7 @@
     \node[font=\footnotesize,muted] at (0,-3.3) {expectiminimax};
     % football
     \begin{scope}[xshift=7.2cm]
-      \node[font=\bfseries] at (0,1.0) {Football: call at the same time};
+      \node[font=\bfseries] at (0,1.35) {Football: call at the same time};
       \foreach \i in {0,...,3}{\foreach \j in {0,...,3}{
         \draw[rule,fill=white] (\j*0.5-1,-\i*0.5) rectangle ++(0.5,-0.5);}}
       \fill[accentsoft] (-0.5,-0.5) rectangle ++(1,-1);
@@ -316,11 +325,11 @@
       \foreach \l [count=\k from 0] in {run,scr,short,deep}
         \node[anchor=east,font=\footnotesize] at (-1.05,-\k*0.5-0.25) {\l};
       \foreach \l [count=\k from 0] in {Prev,Aggr,Man,Zone}
-        \node[font=\footnotesize,rotate=45,anchor=south west] at (\k*0.5-0.85,0.0) {\l};
+        \node[font=\footnotesize,rotate=45,anchor=south west] at (\k*0.5-0.72,0.05) {\l};
       \node[ch] (c2) at (0,-2.85) {};
       \draw[-{Stealth}] (0,-2.05) -- (c2);
       \node[font=\footnotesize,muted,align=center] at (0,-3.55) {mixed equilibrium $\max_p\min_q p^\top V q$};
-      \node[font=\footnotesize,accent,align=left,anchor=west] at (1.25,-1) {Shapley--Snow\\kernel (2$\times$2 here)};
+      \node[font=\footnotesize,accent,align=left,anchor=west] at (1.25,-1) {Shapley--Snow\\support (2$\times$2 here)};
     \end{scope}
   \end{tikzpicture}\\[0.8em]
   \begin{minipage}{0.86\textwidth}\small
@@ -329,8 +338,9 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 13 why not copy: size
-\begin{frame}{The clock and possession changes make the tree far larger than an inning}
+\begin{frame}{Clock and possession changes multiply the states we must solve}
   \centering
+  \vspace{0.5em}
   \begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.27\textwidth}>{\raggedright\arraybackslash}p{0.62\textwidth}@{}}
     \toprule
     Baseball & Football end of half \\
@@ -342,7 +352,7 @@
     \bottomrule
   \end{tabular}\\[1.2em]
   {\fontsize{26}{30}\selectfont\bfseries\color{accent}127k states $\times$ 121 seconds\par}
-  {\small per possession table; 182 tables $\approx$ 4 CPU-hours to solve\par}
+  {\small per possession table; the possession/Lindsey setup needed 182 tables $\approx$ 4 CPU-hours\par}
 \end{frame}
 
 % ---------------------------------------------------------------- 14 what we built
@@ -362,7 +372,7 @@
     \node[accent,font=\footnotesize,align=right,anchor=south east] at (8.8,2.15) {solving second $t$: every yard line,\\down, distance and timeouts pair};
     \node[ink,font=\footnotesize,anchor=south] at (10,2.15) {solved};
     \draw[-{Stealth},accent] (9.25,1.2) -- (8.85,1.2);
-  \end{tikzpicture}\\[1em]
+  \end{tikzpicture}\\[0.4em]
   \begin{columns}[T]
     \begin{column}{0.44\textwidth}\small
       \textbf{Within a snap}: integrate the categorical yardage, turnover, out-of-bounds and live-time laws exactly -- no sampling.
@@ -375,22 +385,22 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 15 Lindsey + possession
-\begin{frame}{A one-snap lookahead already beats real coaches; a whole possession helps only in Q2}
+\begin{frame}{A one-snap lookahead already beats NFL habits; a whole possession adds a clear Q2 edge}
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm]
-    \stripaxes{-1.2}
+    \stripaxes{-1.0}
     \srow{0}{Lindsey (one snap) vs empirical}{0.520}{0.513}{0.527}{0.554}{0.532}{0.575}{muted}
-    \srow{-0.6}{possession vs empirical}{0.540}{0.533}{0.549}{0.566}{0.545}{0.588}{ink}
-    \srow{-1.2}{possession vs Lindsey}{0.517}{0.509}{0.524}{0.506}{0.487}{0.526}{accent}
+    \srow{-0.5}{possession vs empirical}{0.540}{0.533}{0.549}{0.566}{0.545}{0.588}{ink}
+    \srow{-1.0}{possession vs Lindsey}{0.517}{0.509}{0.524}{0.506}{0.487}{0.526}{accent}
   \end{tikzpicture}\\[1em]
   \begin{minipage}{0.86\textwidth}\small
-    Lindsey solves the next snap and scores it with the win-probability leaf -- the football version of the baseball baseline. As in baseball, the deeper coach's edge over the baseline is small: 0.506 in Q4.
+    Lindsey solves the next snap and scores it with a win-probability leaf -- the football version of the baseball baseline. Unlike baseball, where deeper managers beat Lindsey 0.563--0.571, solving the whole possession gives a clear Q2 edge and an unresolved Q4 result (0.506, CI covers 0.50).
   \end{minipage}
   \stripnote
 \end{frame}
 
 % ---------------------------------------------------------------- 16 leaf artifacts
-\begin{frame}{The win-probability leaf leaks football nonsense into the possession solver}
+\begin{frame}{The win-probability leaf overvalues a two-point lead in the possession solver}
   \begin{columns}[c]
     \begin{column}{0.5\textwidth}
       \small Opponent's ball at its own 35, 1:00 left, timeouts 2--2. Value of a lead:\\[0.6em]
@@ -407,7 +417,7 @@
     \end{column}
     \begin{column}{0.46\textwidth}
       \small
-      A field goal beats a 1- \emph{or} 2-point lead; only a 3-point lead survives it. The leaf puts the big jump between +1 and +2.\\[0.8em]
+      A field goal beats a 1- \emph{or} 2-point lead, only ties a 3-point lead, and leaves 4+ ahead. The leaf puts the big jump between +1 and +2; playing the opponent's possession out (\coach{half}) puts it at +3.\\[0.8em]
       The leaf never reaches 0 or 1, so it needed a hand-built kneel-out floor: a trailing team kept up to \textbf{20\%} against an opponent who could kneel.
     \end{column}
   \end{columns}
@@ -415,19 +425,19 @@
 \end{frame}
 
 % ---------------------------------------------------------------- 17 MCTS
-\begin{frame}{Monte Carlo tree search lost to real coaches, as it did in baseball}
+\begin{frame}{Monte Carlo tree search trailed the fitted NFL policy and the solvers it approximates}
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm]
-    \stripaxes{-1.8}
-    \srow{0}{MCTS, rollouts vs empirical}{0.470}{0.457}{0.484}{0.438}{0.391}{0.478}{accent}
-    \srow{-0.6}{MCTS, rollouts vs possession}{0.424}{0.408}{0.439}{0.375}{0.36}{0.422}{accent}
-    \srow{-1.2}{MCTS-EPA vs empirical}{0.504}{0.488}{0.520}{0.503}{0.459}{0.547}{ink}
-    \srow{-1.8}{MCTS-EPA vs WP possession}{0.483}{0.483}{0.483}{0.403}{0.356}{0.447}{ink}
+    \stripaxes{-1.5}
+    \srow{0}{MCTS, rollouts vs empirical}{0.470}{0.457}{0.484}{0.438}{0.391}{0.478}{muted}
+    \srow{-0.5}{MCTS, rollouts vs possession}{0.424}{0.408}{0.439}{0.375}{0.322}{0.422}{muted}
+    \srow{-1.0}{MCTS-EPA vs empirical}{0.504}{0.488}{0.520}{0.503}{0.459}{0.547}{ink}
+    \srow{-1.5}{MCTS-EPA vs WP possession}{0.483}{0.465}{0.501}{0.403}{0.356}{0.447}{ink}
   \end{tikzpicture}\\[0.8em]
   \begin{minipage}{0.88\textwidth}\small
-    Searching the full simulator on demand avoids precomputed tables, but random rollouts are noisy (256 simulations per decision). Scoring the frontier with expected points (512 simulations) reaches only even with real coaches -- and loses Q4 games to the win-probability solver.
+    MCTS searches the full simulator on demand; random rollouts are noisy (256 simulations per decision). The second run changed three things at once -- expected-points frontier, UCB instead of Exp3, 512 simulations -- and reached only even with the fitted NFL policy, while losing Q4 games to the win-probability solver. (Baseball's rollout MCTS also failed to qualify.)
   \end{minipage}
-  \src{\texttt{--quick} runs: 40 scenarios $\times$ 2 reps per quarter. MCTS vs possession Q4 CI [0.322, 0.422] is cut at the axis. MCTS-EPA vs possession Q2: no CI reported.}
+  \src{\texttt{--quick} runs: 40 scenarios $\times$ 2 reps per quarter, solvers planned to 10 yards to go. Arrows: interval runs below the axis (0.322, 0.356).}
 \end{frame}
 
 % ---------------------------------------------------------------- 18 EPA
@@ -440,7 +450,7 @@
         vs empirical & \multicolumn{2}{c}{Q2} & \multicolumn{2}{c}{Q4} \\
         & score & points & score & points \\
         \midrule
-        EPA possession & 0.538 & \textbf{+1.18} & \textcolor{accent}{0.524} & \textbf{+1.15} \\
+        EPA possession & 0.538 & \textbf{+1.18} & 0.524 & \textbf{+1.15} \\
         EPA one-snap & 0.531 & +1.06 & 0.526 & +0.87 \\
         WP possession & 0.540 & +1.09 & \textbf{0.566} & +0.28 \\
         \bottomrule
@@ -450,54 +460,35 @@
       \small
       Same solver, different payoff: margin + expected points.\\[0.6em]
       In Q4 the EPA coach almost never kneels or drains the clock with a lead.\\[0.6em]
-      Lindsey (WP) beats it on Q4 wins, 0.533, while losing 1.24 points per half.
+      Head to head in Q4, Lindsey (WP) beats EPA one-snap 0.533 [0.510, 0.556] while losing 1.24 points per half.
     \end{column}
   \end{columns}
   \src{2024 scenarios, 4,800 games; points = net points per half.}
 \end{frame}
 
-% ---------------------------------------------------------------- 19 improvement attempts
-\begin{frame}{Exploiting NFL call tendencies adds a point; dropping Prevent adds nothing}
+% ---------------------------------------------------------------- 19 half
+\begin{frame}{Playing out the opponent's possession gives the best opponent-agnostic coach: \coach{half}}
   \centering
   \begin{tikzpicture}[x=1cm,y=1cm]
-    \stripaxes{-1.8}
-    \srow{0}{\textbf{half\_exploit} vs empirical}{0.550}{0.547}{0.553}{0.585}{0.572}{0.597}{accent}
-    \srow{-0.6}{half vs empirical, same run}{0.542}{0.539}{0.545}{0.574}{0.562}{0.586}{ink}
-    \srow{-1.2}{half\_no\_prevent vs half}{0.502}{0.496}{0.509}{0.494}{0.478}{0.508}{muted}
-    \srow{-1.8}{half\_shrunk vs half}{0.503}{0.495}{0.510}{0.495}{0.479}{0.511}{muted}
-  \end{tikzpicture}\\[0.7em]
-  \begin{minipage}{0.9\textwidth}\small
-    \coach{half\_exploit} best-responds to the NFL's observed call mix: \textbf{+0.8 pp} [+0.4, +1.2] over \coach{half} in Q2, a tie in Q4. Opt-in only: it can be exploited in turn.\\[0.3em]
-    \textbf{Reinforcement learning} on top of \coach{half}: \PENDING{rl result}
-  \end{minipage}
-  \src{Exploit rows: all 2024 scenarios $\times$ 12 reps; Prevent rows: 100 $\times$ 4. Bars: 95\% scenario-bootstrap CI.}
-  \note{half\_no\_prevent: neither side plans for or calls Prevent. half\_shrunk: Prevent's laws moved halfway to the other calls. Both tie half in every full run, so the earlier 0.595 no-Prevent result was a different scenario draw. half\_exploit: plays the best pure call against the empirical policy's mix for that down and distance; clock, tries and kickoffs stay half's. The Q2 gain also holds when the exploited model is fit on 2021--23 and the opponent on 2024.
-  RL: Monte Carlo Q-returns from the true simulator (penalties included) against the empirical coach, a gradient-boosted Q-hat over state and action, and a conservative switch: leave half's call only where Q-hat is confidently better.}
-\end{frame}
-
-% ---------------------------------------------------------------- 20 best coach
-\begin{frame}{Playing out the opponent's possession gives the best coach so far: \coach{half}}
-  \centering
-  \begin{tikzpicture}[x=1cm,y=1cm]
-    \stripaxes{-1.8}
+    \stripaxes{-1.5}
     \srow{0}{\textbf{half} vs empirical}{0.543}{0.535}{0.550}{0.578}{0.556}{0.602}{accent}
-    \srow{-0.6}{possession vs empirical}{0.540}{0.533}{0.549}{0.566}{0.545}{0.588}{ink}
-    \srow{-1.2}{Lindsey vs empirical}{0.520}{0.513}{0.527}{0.554}{0.532}{0.575}{muted}
-    \srow{-1.8}{\textbf{half} vs possession}{0.509}{0.502}{0.515}{0.491}{0.479}{0.503}{accent}
-  \end{tikzpicture}\\[0.8em]
+    \srow{-0.5}{possession vs empirical}{0.540}{0.533}{0.549}{0.566}{0.545}{0.588}{ink}
+    \srow{-1.0}{Lindsey vs empirical}{0.520}{0.513}{0.527}{0.554}{0.532}{0.575}{muted}
+    \srow{-1.5}{\textbf{half} vs possession}{0.509}{0.502}{0.515}{0.491}{0.479}{0.503}{accent}
+  \end{tikzpicture}\\[0.4em]
   \begin{minipage}{0.88\textwidth}\small
-    \coach{half} solves every margin's possession together, backward in time; a possession end hands the opponent its own solved series. No kneel-out floor; in Q2 the leaf only values the second-half kickoff.\\[0.3em]
+    \coach{half} solves every margin's possession together, backward in time; a possession end hands the opponent its own solved series. No kneel-out floor; in Q2 the leaf only values the second-half kickoff. Head to head: clear Q2 edge, Q4 unresolved (next slide).\\[0.3em]
     \PENDING{replace with final round-robin of all coaches incl.\ best variant -- final-tournament.md}
   \end{minipage}
-  \src{100 scenarios $\times$ 4 reps per quarter, both seats (ORC job 16171737). Bars: 95\% scenario-bootstrap CI.}
+  \src{Each row 100 scenarios $\times$ 4 reps per quarter, both seats, simulated 2024 situations. \coach{half} rows: ORC job 16171737 (PR \#13); possession and Lindsey rows: an earlier draw. Bars: 95\% scenario-bootstrap CI.}
 \end{frame}
 
-% ---------------------------------------------------------------- 21 half vs possession
-\begin{frame}{In Q4 \coach{half} and possession rarely disagree; where they do, \coach{half} wins}
+% ---------------------------------------------------------------- 20 half vs possession
+\begin{frame}{In Q4 \coach{half} and possession seldom disagree at the first snap; where they do, \coach{half} edges ahead}
   \begin{columns}[c]
     \begin{column}{0.48\textwidth}
       \centering
-      {\small first-snap offense mixes differ (TV $>$ 0.1)}\\[0.4em]
+      {\small \textbf{Tournament scenarios (2024)}\\first-snap \emph{offense} mixes differ (TV $>$ 0.1)}\\[0.4em]
       \begin{tikzpicture}[x=1cm,y=1cm,font=\small]
         \fill[rule] (0,0) rectangle (5,0.5); \fill[accent] (0,0) rectangle (0.65,0.5);
         \node[anchor=east] at (-0.1,0.25) {Q4}; \node[anchor=west,accent] at (0.7,0.25) {13\%};
@@ -507,103 +498,144 @@
       {\small predicted values differ by 1.3 pp on average}
     \end{column}
     \begin{column}{0.48\textwidth}
-      \small On the 254 Q4 scenarios where they disagree\\(12 reps, both seats, 6,096 games):\\[0.4em]
+      \small \textbf{2022--25 pools}: 254 of 807 Q4 scenarios where \emph{either side's} mix differs\\(12 reps, both seats, 6,096 games):\\[0.4em]
       {\fontsize{34}{38}\selectfont\bfseries\color{accent}0.507\par}
       {\small [0.501, 0.512] for \coach{half}\par}
       \vspace{0.8em}
-      {\small Self-play check: realized minus predicted value −0.026 ± 0.030 (Q4) -- the simulator plays out what \coach{half} plans.}
+      {\small Self-play gap (realized $-$ predicted value) $-$0.026 $\pm$ 0.030 in Q4: consistent with zero.}
     \end{column}
   \end{columns}
-  \src{PR \#13. Diluted over all scenarios the edge is about +0.002, far inside a 100-scenario run's ±0.012.}
+  \src{PR \#13. Diluted over all Q4 scenarios the edge is about +0.002 in score, far inside a 100-scenario run's $\pm$0.012.}
+\end{frame}
+
+% ---------------------------------------------------------------- 21 attempts to beat half
+\begin{frame}{Trying to beat \coach{half}: exploiting NFL tendencies helps against them; removing Prevent shows no gain}
+  \centering
+  \begin{tikzpicture}[x=1cm,y=1cm]
+    \stripaxes{-1.5}
+    \srow{0}{\textbf{half\_exploit} vs empirical}{0.550}{0.547}{0.553}{0.585}{0.572}{0.597}{ink}
+    \srow{-0.5}{half vs empirical, same run}{0.542}{0.539}{0.545}{0.574}{0.562}{0.586}{accent}
+    \srow{-1.0}{half\_no\_prevent vs half}{0.502}{0.496}{0.509}{0.494}{0.478}{0.508}{muted}
+    \srow{-1.5}{half\_shrunk vs half}{0.503}{0.495}{0.510}{0.495}{0.479}{0.511}{muted}
+  \end{tikzpicture}\\[0.4em]
+  \begin{minipage}{0.92\textwidth}\small
+    \coach{half\_exploit} best-responds to the fitted NFL call mix. Against that policy: \textbf{+0.8 pp} [+0.4, +1.2] over \coach{half} in Q2; Q4 +1.1 [$-$0.0, +2.3], not resolved. Against a solving opponent it is exploitable: final draw vs \coach{half}, Q4 0.471 [0.450, 0.491].\\[0.2em]
+    Removing or shrinking Prevent: no detected advantage.\quad
+    \textbf{RL} on top of \coach{half}: \PENDING{rl result}
+  \end{minipage}
+  \src{PR \#20 experiment. Exploit rows: all 2024 scenarios $\times$ 12 reps; Prevent rows: 100 $\times$ 4. Final-tournament draw: 100 $\times$ 4, same seed for all coaches.}
+  \note{half\_no\_prevent: neither side plans for or calls Prevent. half\_shrunk: Prevent's laws moved halfway to the other calls. No-Prevent ties half in every run; shrunk ties except one full run (all scenarios x 6) where it lost Q4, 0.488 [0.480, 0.495]. The earlier 0.595 no-Prevent result was a different scenario draw. half\_exploit: plays the best pure call against the empirical policy's mix for that down and distance; clock, tries and kickoffs stay half's. The Q2 gain also holds when the exploited model is fit on 2021--23 and the opponent on 2024. In the final draw it scores 0.554 / 0.586 vs empirical, ties half in Q2 (0.501) and loses Q4 (0.471): that is why it stays opt-in.
+  RL: Monte Carlo Q-returns from the true simulator (penalties included) against the empirical coach, a gradient-boosted Q-hat over state and action, and a conservative switch: leave half's call only where Q-hat is confidently better.}
 \end{frame}
 
 % ---------------------------------------------------------------- 22 drill
-\begin{frame}{Down 3 in Q4, the equilibrium drill throws short until about 1:15, then deep}
-  \begin{columns}[c]
-    \begin{column}{0.6\textwidth}
-      \includegraphics[width=\linewidth]{figures/drill_q4_offense.pdf}
-    \end{column}
-    \begin{column}{0.37\textwidth}\small
-      Q4, down 3, 1st \& 10 at own 25, timeouts 2--3: worth \textbf{30.8\%} from 2:00.\\[0.6em]
-      The equilibrium defense is Prevent on every snap -- see next slide.\\[0.6em]
-      Without Prevent the offense's plan barely moves, the defense plays balanced man, and the drill is worth \textbf{32.9\%}.
-    \end{column}
-  \end{columns}
-  \src{Possession-solver tables, \texttt{reports/strategy\_maps.json}. The offense call is pure at every clock shown.}
+\begin{frame}{Down 3 in Q4, \coach{half} throws short at 2:00 and 1:30, then deep from 1:00}
+  \centering
+  {\small Q4, 1st \& 10 at own 25, timeouts 2--3: \coach{half}'s first-snap offense call by time left}\\[0.6em]
+  \begin{tikzpicture}[x=1cm,y=1cm,font=\normalsize]
+    \foreach \t [count=\i from 0] in {2:00,1:30,1:00,0:45,0:30,0:20,0:10,0:05}
+      \node[muted] at (\i*1.45,0.85) {\t};
+    % down 3
+    \node[anchor=east] at (-1.0,0) {down 3};
+    \foreach \i in {0,1}{\node[fill=ink,text=white,minimum width=1.35cm,minimum height=0.85cm] at (\i*1.45,0) {short};}
+    \foreach \i in {2,...,7}{\node[fill=accent,text=white,minimum width=1.35cm,minimum height=0.85cm] at (\i*1.45,0) {deep};}
+    % down 7
+    \node[anchor=east] at (-1.0,-1.05) {down 7};
+    \node[fill=ink,text=white,minimum width=1.35cm,minimum height=0.85cm] at (0,-1.05) {short};
+    \foreach \i in {1,...,7}{\node[fill=accent,text=white,minimum width=1.35cm,minimum height=0.85cm] at (\i*1.45,-1.05) {deep};}
+    % up 3
+    \node[anchor=east] at (-1.0,-2.1) {up 3};
+    \foreach \i in {0,...,5}{\node[fill=rule,text=ink,minimum width=1.35cm,minimum height=0.85cm] at (\i*1.45,-2.1) {run};}
+    \foreach \i in {6,7}{\node[fill=muted,text=white,minimum width=1.35cm,minimum height=0.85cm] at (\i*1.45,-2.1) {kneel};}
+  \end{tikzpicture}\\[0.9em]
+  \begin{minipage}{0.86\textwidth}\small
+    Every call shown is pure (100\%). Down 3 from 2:00, the drill is worth \textbf{31.1\%} to the offense under \coach{half} (30.8\% under the possession solver, same first call).
+  \end{minipage}
+  \src{\texttt{reports/insights/summary.json}, \texttt{first\_and\_ten\_own\_25\_timeouts\_2\_3}; 31.1\% from PR \#13. Possession-solver curve: backup slide.}
 \end{frame}
 
 % ---------------------------------------------------------------- 23 prevent
-\begin{frame}{The best model calls Prevent on most snaps, yet it is worth under half a point}
+\begin{frame}{\coach{half} calls Prevent on most snaps, yet it is worth under 0.4 points of win probability}
   \begin{columns}[c]
     \begin{column}{0.6\textwidth}
       \includegraphics[width=\linewidth]{figures/prevent_usage.pdf}
     \end{column}
     \begin{column}{0.38\textwidth}
       \small
-      \textbf{59.6\%} of Q2 and \textbf{68.2\%} of Q4 snaps, vs 3.2\% and 5.6\% in NFL labels.\\[0.6em]
-      Prevent for both teams all half is worth the defense only \textbf{+0.15} (Q2) and \textbf{+0.35} (Q4) WP points.\\[0.6em]
-      Ties go to Prevent; it rests on 0.83\% of training snaps.\\[0.6em]
+      \textbf{59.6\%} (Q2) and \textbf{68.1\%} (Q4) of \coach{half}'s scrimmage calls, vs 3.2\% and 5.6\% NFL labels on the same states.\\[0.4em]
+      With Prevent available to both sides all half, the starting defense gains on average \textbf{+0.15} (Q2) and \textbf{+0.35} (Q4) WP points.\\[0.4em]
+      Ties go to Prevent; it rests on 0.83\% of training snaps.\\[0.4em]
       {\color{accent}Prevent is near-indifferent, not advice.}
     \end{column}
   \end{columns}
-  \src{\coach{half} on 2025 run/dropback states (2,098 Q2, 1,219 Q4). Prevent support: 579 of 69,545 weighted snaps; 14 of 28 cells empty.}
-  \note{Usage rises as the clock runs down: Q4 final 30 s, 77\% vs 21\% in labels. In Q4 the whole-half value is +0.66 when the offense is down 4--8 and -0.32 when it is up 1--3. With the Q4 offense down 9+, Prevent was picked 90\% of the time but worth 0.1 points on zero of 196 snaps -- a tie-break. The Prevent label comes from a clock/field/score rule, so it is confounded with late-half offense. Frame 19: removing Prevent from half changes nothing.}
+  \src{2025 run/dropback states: 2,017 of 2,098 (Q2) and 1,128 of 1,219 (Q4) where \coach{half} picks a scrimmage call. NFL label rule: last 2:00; Q2 $\ge$35 yards to goal; Q4 $\ge$25 yards and defense leads. Support: 579 of 69,545 weighted snaps; 14 of 28 cells empty.}
+  \note{Usage rises as the clock runs down: Q4 final 30 s, 77\% vs 21\% in labels. In Q4 the whole-half value is +0.66 when the offense is down 4--8 and -0.32 when it is up 1--3. With the Q4 offense down 9+, Prevent was picked 90\% of the time but worth 0.1 points on zero of 196 snaps -- a tie-break. The Prevent label comes from a clock/field/score rule, so it is confounded with late-half offense. Previous slide: no detected advantage from removing Prevent from half.}
 \end{frame}
 
 % ---------------------------------------------------------------- 24 passing
-\begin{frame}{Against Prevent, screens keep drives alive; deep passes trade sacks for big plays}
+\begin{frame}{At own 25, the fitted Prevent matchup gives screens fewer turnovers and deep passes more 20-yard gains}
   \begin{columns}[c]
     \begin{column}{0.52\textwidth}
       \centering\small
-      fitted kernel vs Prevent, 1st \& 10 at own 25\\[0.3em]
+      fitted kernel vs Prevent, 1st \& 10 at own 25\\
+      {\footnotesize\color{muted} screen-vs-Prevent cell: only 13 weighted training snaps}\\[0.3em]
       \begin{tabular}{@{}lrrr@{}}
         \toprule
         per call & screen & short & deep \\
         \midrule
         yards & 6.2 & 6.4 & 6.6 \\
+        first down or TD & 24\% & 27\% & 30\% \\
         gain 20+ & 6.3\% & 5.6\% & \textcolor{accent}{\textbf{16.1\%}} \\
-        sack & 0.1\% & 0.8\% & \textcolor{accent}{\textbf{15.4\%}} \\
-        turnover & \textbf{2.0\%} & 3.4\% & 4.6\% \\
-        incomplete or OOB & \textbf{30\%} & 50\% & 48\% \\
+        sack & 0.1\% & 0.8\% & \textbf{15.4\%} \\
+        turnover & \textcolor{accent}{\textbf{2.0\%}} & 3.4\% & 4.6\% \\
+        incomplete & 19\% & 36\% & 35\% \\
         \bottomrule
       \end{tabular}
     \end{column}
     \begin{column}{0.44\textwidth}
       \small
-      \textbf{Q2, 1:30--1:01 left}: \coach{half} calls screens on 26\% of snaps; NFL labels 4\%. Fewer incompletions and turnovers than a short pass, for similar yards.\\[0.8em]
-      \textbf{Q4, down 9+}: \coach{half} throws deep on 88\% of snaps; NFL labels 31\%. Down 3, it starts short and goes deep near 1:00.
+      \textbf{Q2, 1:30--1:01 left}: \coach{half} calls screens on 26\% of snaps; NFL labels 4\%.\\[0.8em]
+      \textbf{Q4, down 9+}: \coach{half} throws deep on 88\% of snaps; NFL labels 31\%.\\[0.8em]
+      Deep trades a 15\% sack risk for nearly 3$\times$ the 20-yard gains.
     \end{column}
   \end{columns}
-  \src{\texttt{reports/insights/summary.json}. Yards exclude turnover returns. The screen-vs-Prevent cell rests on 13 weighted training snaps; play shares use soft labels.}
-  \note{Deep beating short for 10+ yards against Prevent holds across priors and labelings (poster). Other equilibrium habits from the possession tournament: spikes (0.29 per Q2 half, 0.17 Q4) and two-point tries (0.13, 0.09) that real coaches' empirical policy never makes. Under half, going for two when up 1 after a late TD from down 5 is worth +8.3 WP points over the PAT (possession solver: -9.4), because a conversion forces a field goal just to tie.}
+  \src{\texttt{reports/insights/summary.json}. Yards exclude turnover returns. Play shares use soft labels.}
+  \note{Deep beating short for 10+ yards against Prevent holds across priors and labelings (poster). Other solver habits from the possession tournament: spikes (0.29 per Q2 half, 0.17 Q4) and two-point tries (0.13, 0.09) that the fitted NFL policy never makes. Under half, going for two when up 1 after a late TD from down 5 is worth +8.3 WP points over the PAT (possession solver: -9.4), because a conversion forces a field goal just to tie.}
 \end{frame}
 
 % ---------------------------------------------------------------- 25 takeaways
-\begin{frame}{What we learned, and what to try next}
-  \begin{columns}[T]
-    \begin{column}{0.48\textwidth}
-      \textbf{Learned}\\[0.4em]
-      \small
-      \begin{itemize}
-        \item Equilibrium play beats replayed NFL behavior by 4--8 pp under the model.
-        \item Planning the opponent's possession beats a learned leaf; search and EPA do not.
-        \item Exploiting real coaches adds about 1 pp more; removing Prevent changes nothing.
-      \end{itemize}
-    \end{column}
-    \begin{column}{0.48\textwidth}
-      \textbf{Next}\\[0.4em]
-      \small
-      \begin{itemize}
-        \item Plan over posterior kernel draws, not the posterior mean.
-        \item Baseball's Section 3 test: do real coaches closer to the solver win more?
-        \item A clock-aware kernel for the last two minutes.
-      \end{itemize}
-    \end{column}
-  \end{columns}
-  \vspace{1.2em}
+\begin{frame}{Solving the whole half is the big gain; tendencies and Prevent are small effects}
+  \vspace{0.6em}
+  \begin{tikzpicture}[font=\large,
+      row/.style={anchor=west,text width=10.6cm,align=left},
+      num/.style={anchor=east,font=\LARGE\bfseries}]
+    \node[num,accent] at (2.6,0) {+4 to +8 pp};
+    \node[row] at (2.9,0) {\coach{half} vs a fitted NFL policy, simulated 2024 situations};
+    \node[num,ink] at (2.6,-1.4) {+0.8 pp};
+    \node[row] at (2.9,-1.4) {more in Q2 from exploiting NFL call habits; a solver beats it in Q4};
+    \node[num,muted] at (2.6,-2.8) {$\approx$0};
+    \node[row] at (2.9,-2.8) {from removing Prevent; its heavy use is a near-tie, not advice};
+  \end{tikzpicture}\\[1.2em]
+  {\small \textbf{Next:} plan over posterior kernel draws, not the posterior mean; a clock-aware kernel for the last two minutes; baseball's test of whether coaches closer to the solver win more.\par}
+  \vspace{0.8em}
   \begin{center}\small\color{muted}
     \PENDING{final next step after overnight results -- improvement.md / final-tournament.md}
   \end{center}
+\end{frame}
+
+% ================================================================ backup
+\appendix
+\begin{frame}{Backup: the possession solver's down-3 drill switches from short to deep near 1:15}
+  \begin{columns}[c]
+    \begin{column}{0.6\textwidth}
+      \includegraphics[width=\linewidth]{figures/drill_q4_offense.pdf}
+    \end{column}
+    \begin{column}{0.37\textwidth}\small
+      \textbf{Possession solver} (not \coach{half}). Q4, down 3, 1st \& 10 at own 25, timeouts 2--3: worth \textbf{30.8\%} from 2:00.\\[0.6em]
+      Its defense is Prevent on every snap. Without Prevent the offense's plan barely moves, the defense plays balanced man, and the drill is worth \textbf{32.9\%}.
+    \end{column}
+  \end{columns}
+  \src{Possession-solver tables, \texttt{reports/strategy\_maps.json}. The offense call is pure at every clock shown.}
 \end{frame}
 
 \end{document}

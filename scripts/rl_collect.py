@@ -71,7 +71,9 @@ def main() -> None:
     tasks = [{"scenario": pool.iloc[i].to_dict(), "key": int(i), "seed": int(rng.integers(1 << 62)), "rate": args.rate}
              for _ in range(args.rounds) for i in by_key]
     init = {"kernel_dir": args.kernel_dir, "leaf": args.leaf, "cache_dir": args.cache_dir, "dataset": args.dataset,
-            "raw_root": args.raw_root, "season": args.season, "no_prevent": False, "max_to_go": args.max_to_go}
+            "raw_root": args.raw_root, "season": args.season, "no_prevent": False, "max_to_go": args.max_to_go,
+            "empirical_seasons": tuple(range(2021, args.season)), "exploit_seasons": tuple(range(2021, args.season)),
+            "prevent_shrink": 0.5, "mcts_simulations": 1, "mcts_depth": 1, "epa": False, "ep": None}
     started, rows, games = time.time(), [], 0
     args.out.parent.mkdir(parents=True, exist_ok=True)
     print(f"{len(pool)} start states from seasons {args.seasons}", flush=True)

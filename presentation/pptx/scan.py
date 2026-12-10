@@ -1,5 +1,6 @@
 """Scan every slide's text and speaker notes in main.pptx for dashes, semicolons and Lindsey."""
 import sys
+
 from pptx import Presentation
 
 prs = Presentation(sys.argv[1] if len(sys.argv) > 1 else "presentation/main.pptx")

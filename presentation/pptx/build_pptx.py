@@ -24,7 +24,7 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
-from pptx.util import Emu, Inches, Pt
+from pptx.util import Inches, Pt
 
 HERE = Path(__file__).resolve().parent
 PRES = HERE.parent
@@ -214,7 +214,7 @@ def card(slide, x, y, w, h, header=None):
     if header is None:
         return x + pad, y + pad, w - 2 * pad, h - 2 * pad
     hh = 0.42
-    hb = add_rect(slide, x, y, w, hh, DKGREEN, MSO_SHAPE.ROUNDED_RECTANGLE)
+    add_rect(slide, x, y, w, hh, DKGREEN, MSO_SHAPE.ROUNDED_RECTANGLE)
     add_rect(slide, x, y + hh / 2, w, hh / 2, DKGREEN)  # square off the strip's bottom
     add_text(slide, x + 0.1, y, w - 0.2, hh, [header], size=15, color=WHITE, bold=True,
              anchor=MSO_ANCHOR.MIDDLE)
@@ -439,7 +439,7 @@ def build() -> Path:
     s = d.slide("The coaches we tested", next(bg), NOTES[11])
     cx, cy, cw, ch = card(s, 0.45, 1.1, 11.9, 6.05)
     asis = ("as ", {"c": MUTED}), code("half")
-    hp = lambda t: [code("half"), t]  # noqa: E731
+    hp = lambda t: [code("half"), t]
     table(s, cx, cy, cw, [
         ["Coach", "Plans over", "Maximizes", "Scores the cutoff with"],
         ["empirical", "none: fitted NFL call frequencies", "n/a", "none"],

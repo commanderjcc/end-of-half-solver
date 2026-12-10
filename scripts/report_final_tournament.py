@@ -126,7 +126,9 @@ def plot(results: dict[tuple, dict], coaches: list[str], output: Path, season: i
             ax.grid(axis="x", color="#e8edf0", linewidth=0.85)
             ax.set_axisbelow(True)
             for position, coach in enumerate(coaches):
-                result = results[coach, opponent, quarter]
+                result = results.get((coach, opponent, quarter))
+                if result is None:
+                    continue
                 mean = result["x_score"]
                 lo, hi = result["ci95"]
                 ink = "#697781" if coach == opponent else color

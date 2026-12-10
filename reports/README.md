@@ -96,6 +96,44 @@ All maps come from the possession solver's tables (`strategy_maps.json`). Choice
 
 The empirical coach never spikes, goes for two or kicks onside: its policies have no such actions.
 
+## Insights from the half solver
+
+`half` plays out whoever gets the ball next. We evaluated its calls on 2,098 Q2 and 1,219 Q4 run/dropback states from the 2025 regular season, with 1–120 seconds left and margins within ±14 and ±16, respectively. Each snap gets one vote. NFL shares use football-mdp's call-label weights. Special actions appear when the solver would replace an observed run or dropback. Q2 uses the win-probability leaf at the second-half kickoff. Q4 gives a tie half-credit.
+
+**Prevent.** On matched states where the solver chooses a scrimmage play, its selected equilibrium calls Prevent **59.57% in Q2 and 68.15% in Q4**, versus **3.17% and 5.59%** in the NFL labels. Across all eligible snaps the labels flag 83 (3.96%) and 68 (5.58%). In Q4 the selected share reaches 77.13% in the last 30 seconds and 89.59% with the offense down 9+. It drops from 84.28% in the offense's own 1–39 to 47.05% inside the opponent's 40. Prevent comes first when all defenses tie, so high usage can coexist with little added value. [Prevent by margin, clock and field position](insights/prevent_usage.png)
+
+In this fitted game, having Prevent available helps the starting defense on average. Removing it on the current snap while keeping later play fixed costs **0.09 win-probability points in Q2 and 0.16 in Q4**. It is worth at least 0.1 points on 39.28% and 44.54% of eligible snaps, respectively, and on zero of 196 Q4 snaps where the offense trails by 9+. Comparing full-half solves with both teams allowed Prevent versus neither gives the starting defense **+0.15 in Q2 and +0.35 in Q4**. In Q4 the gain is **+0.66** with the offense down 4–8, and **−0.32** with the offense up 1–3. The whole-half comparison includes each team's opportunity to defend later. These are estimates of the value of making the call available. [Prevent value](insights/prevent_value.png)
+
+**Support.** Prevent accounts for 579 of 69,545 training snaps by weight (0.83%), with 14 of 28 offense × field cells empty. Only 13 weighted screens against Prevent support the 51–80 yards-to-goal cell used at the own 25. The published label requires at least 35 yards to goal in Q2, or a defensive lead and at least 25 yards to goal in Q4, in addition to late-half timing and alignment criteria. The fitted distribution can be applied outside that window. For instance, with the score tied in Q4, the model calls Prevent 48.84% and the label assigns zero by design. Sparse samples, extrapolation and label errors limit what the estimates say about a real NFL coverage change. [Label and support audit](https://github.com/commanderjcc/football-mdp/pull/106) · [One-play uncertainty analysis](https://github.com/commanderjcc/football-mdp/pull/108)
+
+**Passing.** `half` substitutes screens before halftime and deep passes near the end of the game. With 61–90 seconds in Q2 it calls screens **26.4%** versus **3.8%** in the data. With 1–30 seconds in Q4 it calls deep **56.1%** versus **23.6%**. A Q4 offense down 9+ calls deep **88.0%** versus **31.3%**. At 1st-and-10 on the own 25 with two timeouts against three, down 3 in Q4, the solver calls short exclusively at 2:00 and 1:30, then deep exclusively at 1:00. Down 7 it has already switched to deep at 1:30. [Offense mixtures by clock and score](insights/offense_mixtures.png)
+
+| Quarter and source | Run | Screen | Short | Deep | Kick, kneel or spike |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Q2 half | 28.6% | 16.4% | 24.8% | 26.4% | 3.9% |
+| Q2 NFL labels | 20.8% | 3.7% | 53.3% | 22.2% | — |
+| Q4 half | 24.9% | 5.1% | 28.9% | 33.6% | 7.5% |
+| Q4 NFL labels | 26.9% | 2.9% | 47.5% | 22.7% | — |
+
+At the own 25 against fitted Prevent, screens trade 0.17 yards per call for fewer turnovers and a clock that runs more often. A tied Q2 offense kicking off after halftime screens almost exclusively at 2:00 in the own-25 example. Short passes move the chains nearly as often as deep ones and take far fewer sacks. With little time left, deep offers nearly three times the chance of gaining 20 yards. The JSON gives the same rates for all four defenses.
+
+| Call | Yards per call¹ | First down or TD | Gains 20+ | Turnovers | Sacks | Incomplete or out of bounds |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Run | 5.53 | 15.86% | 3.80% | 0.91% | 0.16% | 9.06% |
+| Screen | 6.24 | 24.17% | 6.35% | 2.04% | 0.14% | 30.44% |
+| Short | 6.41 | 27.41% | 5.59% | 3.41% | 0.82% | 50.49% |
+| Deep | 6.65 | 29.73% | 16.12% | 4.58% | 15.38% | 47.56% |
+
+¹ Includes sacks and credits zero yards on incompletions and lost balls. Clock-stop rates here count incompletions and out-of-bounds plays, excluding scores and changes of possession.
+
+**Clock and special teams.** In Q4 at midfield with the offense up 3 (2nd-and-6, two timeouts each), the trailing defense saves its timeout at 0:40 through 0:15 under `half` and spends it under `possession`. Tied in Q2 at the own 45 (1st-and-10, three timeouts each, kicking off after halftime), attacking at 0:25 beats kneeling by **1.17 WP points** versus **2.66**. After a Q4 touchdown from down 5 at 2:00 with two timeouts each, going for two gains **8.33 WP points** over the extra point versus **−9.41**. A conversion puts the scorer up 3, so an opposing field goal ties. Down 3 at a kickoff with 1:00 and three timeouts each, onside gains **1.17 WP points** versus **−1.59**. [Half versus possession](insights/game_management.png)
+
+Reproduce the [JSON](insights/summary.json) and four PNGs from the repository root after setting up the [football-mdp data links](../README.md#setup) and fitting the win-probability leaf. The command uses or creates separate full and no-Prevent `half` tables. On [BYU ORC](../docs/orc.md), cache Matplotlib on the login node with `uv run --locked --with matplotlib python -c 'import matplotlib'`, then run the analysis under CPU Slurm with `UV_OFFLINE=1`.
+
+```sh
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --locked --with matplotlib python scripts/insights.py
+```
+
 ## Maximizing EPA instead of win probability
 
 **Question.** What if a coach maximizes expected points added (EPA) instead of win probability, and its defense minimizes the offense's EPA?
@@ -167,7 +205,6 @@ The leaf is as good as nflverse's model and slightly better in the final two min
 - Whether real coaches who play closer to the solver win more often. That would be the paper's Section 3 validation, and it needs mapping observed tempo and timeout decisions to the action set.
 - Posterior uncertainty in the decisions. commanderjcc/football-mdp#108 does this for one-play games; repeating it per possession means solving the tables at many kernel draws.
 - Overtime. A Q4 tie scores ½.
-- Solving the opponent's next possession instead of scoring it with the leaf. That would remove both the kneel floor and the try-map artifact.
 
 ## Reproduce
 

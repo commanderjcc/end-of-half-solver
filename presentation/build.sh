@@ -1,7 +1,7 @@
 #!/bin/sh
 # The talk deck is main.pptx (speaker notes included), built by pptx/build_pptx.py:
 #   ./build.sh pptx     -> presentation/main.pptx, then scans it for dashes, semicolons and Lindsey
-# The older Beamer version:
+# The Beamer version mirrors the talk deck and hides notes in the PDF:
 #   ./build.sh          -> presentation/main.pdf
 #   ./build.sh render   -> also presentation/render/page-NN.png
 set -e
@@ -11,6 +11,7 @@ if [ "$1" = pptx ]; then
   uv run --no-project --with python-pptx python pptx/scan.py main.pptx
   exit 0
 fi
+python3 pptx/extract_backgrounds.py
 PATH="$HOME/.local/bin:$PATH" tectonic --keep-logs main.tex
 if [ "$1" = render ]; then
   mkdir -p render

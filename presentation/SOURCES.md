@@ -1,6 +1,6 @@
 # Where every number in the deck comes from
 
-**This file refers to `main.pptx`**, the talk deck built by `pptx/build_pptx.py`. Frame numbers are PPTX slide numbers (2026-12-10 PPTX edit: baseball idea now slide 2 and the game setup slide 3, the baseball tournament and "late clock runs long" slides were cut, the coach glossary is new slide 11). `main.tex` / `main.pdf` are the earlier Beamer version and are not kept in sync. Rows marked *(notes)* are numbers that now appear only in the PPTX speaker notes, not on the slide. Abbreviations:
+**This file refers to `main.pptx`**, the talk deck built by `pptx/build_pptx.py`. Frame numbers are PPTX slide numbers (2026-12-10 PPTX edit: baseball idea now slide 2 and the game setup slide 3, the baseball tournament and "late clock runs long" slides were cut, the coach glossary is new slide 11). `main.tex` mirrors the PowerPoint slides and speaker notes. `main.pdf` shows slides only. Rows marked *(notes)* are numbers that now appear only in the PPTX speaker notes, not on the slide. Abbreviations:
 
 - **R** = `reports/README.md` in this repo (main at 60c28f0).
 - **PR #n** = description of `commanderjcc/end-of-half-solver` PR #n (`gh pr view n`).

@@ -173,6 +173,10 @@ Reproduce the [JSON](insights/summary.json) and four PNGs from the repository ro
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --locked --with matplotlib python scripts/insights.py
 ```
 
+## Do real calls that agree with `half` do better?
+
+On 20,521 real 2021–2025 end-of-half snaps, each win-probability point a real offensive call gives up against `half`'s equilibrium is associated with a **0.47 [0.32, 0.62]**-point smaller nflverse WP change on that play, after state controls. The association comes largely from 4th-down and clock decisions: 4th downs are 11% of snaps but carry half the residual covariance. For run and pass call types the evidence is weak and depends on the labels. With explicitly charted labels only, the slope is −0.08 [−0.23, +0.08]. Whole-game outcomes are too noisy to confirm it: the closer team won 54.1% [49.6, 58.4] of Q4 games. [Design, label sensitivity and caveats](real-game-validation/README.md)
+
 ## Maximizing EPA instead of win probability
 
 **Question.** What if a coach maximizes expected points added (EPA) instead of win probability, and its defense minimizes the offense's EPA?

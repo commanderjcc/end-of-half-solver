@@ -2,6 +2,8 @@
   "plays_in_window": 24358,
   "run_pass_without_label": 324,
   "outside_solver_scope": 3502,
-  "scored_snaps": 20532,
-  "observed_action_unavailable_in_model": 11
+  "in_scope_snaps": 20532,
+  "observed_action_unavailable_in_model": 11,
+  "scored_snaps": 20521,
+  "table_fingerprint": "0c1ebafe4cddf002"
 }

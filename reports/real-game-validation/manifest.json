@@ -1,0 +1,44 @@
+{
+  "table_built_at_commit": "d65ec025c103e4ab07d3455cfa8cdadd35c8d456",
+  "football_mdp_rev": "da752424cc55dcee718246718b50a4395130b5f0",
+  "half_table_fingerprint": "0c1ebafe4cddf002",
+  "half_settings": {
+    "defense_calls": "all four",
+    "max_to_go": 20,
+    "horizon": 120,
+    "margin_cap": {
+      "2": 14,
+      "4": 16
+    }
+  },
+  "kernel_fit_seasons": [
+    2022,
+    2023
+  ],
+  "leaf_fit_seasons": [
+    2021,
+    2022,
+    2023,
+    2024
+  ],
+  "scored_seasons": [
+    2021,
+    2022,
+    2023,
+    2024,
+    2025
+  ],
+  "score_run": "BYU ORC Slurm job 16258319 (CPU, account dg77); its kernel, leaf and dataset copies had the same contents as the hashed files below",
+  "sha256": {
+    "data/kernel/cells.npz": "4f773ecbd4827da4eb2ca5a7e1b2fab0f4a21fa0a1a3d64f67002595399dfdb8",
+    "data/kernel/conjugate.npz": "a95dcd59b51bfeb61066dac8d59b48b071613f95766268bb792e63f8ff7cc391",
+    "data/game/win_probability.joblib": "4e63b60c06da945cde74bb425135fe3f4057e3e9f81b6ec6c34e115aff4d63b5",
+    "data/dataset/scrimmage.parquet": "16f2c08126434f43198c3caaf9c5e543d9d3b7c70777d94656f8050db45ff21d",
+    "scored snaps (stage 1 output, not committed)": "1ecc03cdec8e90702502126da134cbfe0d4958cdc78566340da1759d2630aebf",
+    "data/raw/play_by_play_2021.parquet": "525f86e44e53ca39d51931816b464e76a3522491e295af957dc397ad458aa4e4",
+    "data/raw/play_by_play_2022.parquet": "4c5cb1a1659ee858fcef2fbe33f5cbf5de6c9a3e4d2cd9ed89209092ff0b4d63",
+    "data/raw/play_by_play_2023.parquet": "110cff7521eb00d6c93b9b9fce34676687158b069e917b93943518fd8b0db053",
+    "data/raw/play_by_play_2024.parquet": "01c6467c21672ef192dcd1cff42604be378dcda4fa7476f3d0f7c0e509775a3f",
+    "data/raw/play_by_play_2025.parquet": "4137176d4fd558c95a9d857509452ac22c1b3d043a963471aff5fb66c666c7ce"
+  }
+}

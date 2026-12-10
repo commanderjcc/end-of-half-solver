@@ -21,8 +21,10 @@ holds: Q2 is 0.54297 [0.54037, 0.54558], with +1.183 net points per half;
 Q4 is 0.58004 [0.56952, 0.59121], with +0.427 points. Its Q4 interval is
 about 54% of the earlier width, close to the target of halving it.
 
-WP possession's Q4 tie with `half` resolves to a loss: 0.49369
-[0.48953, 0.49757], compared with about 0.496 [0.479, 0.513]. Its Q2
+WP possession's Q4 tie with `half` resolves to a small but detectable
+score loss, with no difference in points: 0.49369 [0.48953, 0.49757],
+compared with about 0.496 [0.479, 0.513]. The upper bound sits about 3.1
+standard errors below 0.50, but the gap is only 0.6 points of score. Its Q2
 loss holds at 0.48946 [0.48741, 0.49141]. Its net points are -0.231
 [-0.295, -0.166] in Q2 and -0.008 [-0.053, +0.036] in Q4. The Q4
 score interval is about 24% of its earlier width.
@@ -31,19 +33,24 @@ The earlier Q4 loss of `half_exploit` to `half` changes to a statistical
 tie: 0.49827 [0.49314, 0.50335], compared with about 0.471
 [0.450, 0.491]. It remains a Q2 tie. Its point differential is still
 negative in both quarters: -0.076 [-0.134, -0.012] in Q2 and
--0.047 [-0.093, -0.001] in Q4. Score and points measure different
+-0.047 [-0.093, -0.001] in Q4. The Q4 points interval only barely
+excludes zero, so treat it as borderline. Score and points measure different
 objectives, so the score verdict can be a tie while the points interval
 excludes zero.
 
 RL remains a tie against `half` in both quarters: Q2 is 0.49988
-[0.49972, 0.50002], and Q4 is 0.49833 [0.49563, 0.50086]. This offers
+[0.49972, 0.50002], and Q4 is 0.49833 [0.49563, 0.50086]. The earlier RL
+result came from a different protocol (max-to-go 10, 150 starts, 8 reps),
+so this "holds" compares runs under different settings. This offers
 no evidence that the archived RL model improves on `half` under these
 settings.
 
 Removing Prevent still beats empirical, but its earlier Q2 tie against
 `half` resolves to a loss: 0.49621 [0.49431, 0.49814], with -0.122
 [-0.180, -0.068] net points. Q4 remains a score tie at 0.49779
-[0.49315, 0.50205], with -0.044 [-0.088, -0.001] points. The headline
+[0.49315, 0.50205], with -0.044 [-0.088, -0.001] points. That points
+interval is borderline: with another bootstrap seed its upper bound
+reaches about +0.001. The headline
 advantage over empirical survives without Prevent, although the larger run
 detects a small Q2 disadvantage against `half`.
 
@@ -119,7 +126,10 @@ sbatch --wait --account=dg77 --nodes=1 --ntasks=1 --cpus-per-task=1 --mem=8G --t
 ```
 
 The raw scenario CSVs and game JSONL files are written under
-`data/tournament-large/` on ORC. The report checks the shared scenario
+`data/tournament-large/` on ORC. This run's copy is at
+`/nobackup/autodelete/usr/jcc01/eoh-tournament-large-t3-772d4d4c/data/tournament-large`,
+which is auto-deleted scratch, so archive it elsewhere if it needs to outlive
+the purge window. The report checks the shared scenario
 draw, every repetition and seat, seed derivation, and successful
 completion, then reproduces the score and points intervals from the
 archived games.

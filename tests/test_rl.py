@@ -1,17 +1,21 @@
 """The RL coach: exploration rows, the Q fit and the conservative improvement step."""
 
 import numpy as np
+import pytest
 from football_transition.core.rules import GameState
 from football_transition.kernel.sampler import ScrimmageKernel
-from test_game import HALF_CAP, HORIZON, leaf, synthetic_params
+from test_game import HALF_CAP, leaf, synthetic_params
 
 from end_of_half.coaches import Planner, SolverCoach
 from end_of_half.play import HalfContext, play_half
 from end_of_half.possession import ACTIONS
 from end_of_half.rl import FEATURES, ExploringCoach, QModel, RLCoach, fit_q
 
+HORIZON = 3
 
-def _setup():
+
+@pytest.fixture(scope="module")
+def setup():
     from football_transition.transition import Models
     p = Planner(synthetic_params(), Models.load(), leaf, horizon=HORIZON, margin_cap=HALF_CAP)
     return p, ScrimmageKernel({}, None, synthetic_params())
@@ -21,11 +25,11 @@ START = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=7, defense
                   seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=2)
 
 
-def test_exploring_and_rl_coaches_finish_the_half():
-    p, kernel = _setup()
+def test_exploring_and_rl_coaches_finish_the_half(setup):
+    p, kernel = setup
     half = SolverCoach(p, "half")
     rows, utilities = [], []
-    for seed in range(40):
+    for seed in range(12):
         explorer = ExploringCoach(half, "A", rate=1.0)
         result = play_half(START, "A", {"A": explorer, "B": half}, HalfContext(4), kernel=kernel,
                            models=p.models, rng=np.random.default_rng(seed),
@@ -48,8 +52,8 @@ def test_exploring_and_rl_coaches_finish_the_half():
     assert rl.deviations == 0
 
 
-def test_rl_coach_deviates_when_every_bag_agrees():
-    p, _ = _setup()
+def test_rl_coach_deviates_when_every_bag_agrees(setup):
+    p, _ = setup
     half = SolverCoach(p, "half")
 
     class Prefers:

@@ -49,6 +49,7 @@ prior work on NFL clock management, kicking, play calling and automated coaches.
 ```sh
 uv sync
 uv run pytest        # synthetic kernel and leaf; needs no local data
+uv run pytest -m slow  # opt-in expensive integration checks
 ```
 
 The scripts read football-mdp's fitted artefacts, which are not in Git. Build them in a football-mdp checkout and link them here:

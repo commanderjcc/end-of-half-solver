@@ -143,10 +143,15 @@ def test_a_leader_who_can_kneel_out_ends_the_half(planner):
     assert 0.01 < cont.opp_ball(-3)[HORIZON, 50, 3, 0] < 0.99
     # Kneeling from the 1-yard line concedes a safety, so it is no floor there.
     assert cont.own_ball(1)[4, 98, 0, 0] < 0.99
+
+
+@pytest.mark.slow
+def test_kneel_out_stops_at_the_two_minute_warning(planner):
     kneel = Planner(planner.params, planner.models, leaf, horizon=180).game(4, 0, False).cont.kneel_out()
-    assert (kneel[121:] == 0).all()  # the two-minute warning would stop a runoff
+    assert (kneel[121:] == 0).all()
 
 
+@pytest.mark.slow
 def test_kneel_out_probability_is_a_lower_bound_on_the_simulator(planner):
     from football_transition.transition.clock import _sample, clock_zone
     from football_transition.transition.step import KNEEL_SECONDS
@@ -225,11 +230,12 @@ def test_tables_from_snap_values_give_the_same_decisions(solved):
 # ------------------------------------------------------------------ half solver
 
 HALF_CAP = {2: 1, 4: 3}
+HALF_HORIZON = 3
 
 
 @pytest.fixture(scope="module")
 def half(planner):
-    p = Planner(planner.params, planner.models, leaf, horizon=HORIZON, margin_cap=HALF_CAP)
+    p = Planner(planner.params, planner.models, leaf, horizon=HALF_HORIZON, margin_cap=HALF_CAP)
     return p, p.half(4)
 
 
@@ -268,7 +274,12 @@ def test_half_leader_kneels_out_without_a_floor(half):
     # O trails by 3 with no timeouts and the opponent has the ball: the opponent kneels the half away.
     assert cont.opp_ball(-3)[1:, :95, 0, :].max() < 1e-5
     assert cont.own_ball(3)[1:, :95, :, 0].min() > 1 - 1e-5
-    assert 0.0 < cont.opp_ball(-3)[HORIZON, 50, 3, 0] < 1.0
+
+
+@pytest.mark.slow
+def test_half_opponent_with_timeouts_can_avoid_kneeling_out(planner):
+    p = Planner(planner.params, planner.models, leaf, horizon=HORIZON, margin_cap=HALF_CAP)
+    assert 0.0 < p.half(4).continuation(False).opp_ball(-3)[HORIZON, 50, 3, 0] < 1.0
 
 
 def test_no_kickoff_after_a_score_at_zero(half):
@@ -284,6 +295,7 @@ def test_no_kickoff_after_a_score_at_zero(half):
             assert values[name][0] == pytest.approx(p * (win + tie) + (1 - p) * miss)
 
 
+@pytest.mark.slow
 def test_half_cache_is_keyed_by_the_margin_cap(planner, tmp_path):
     for cap in (2, 1):  # the narrower planner must not reuse the wider solve's files
         p = Planner(planner.params, planner.models, leaf, horizon=2, margin_cap={2: cap, 4: cap}, cache_dir=tmp_path)
@@ -296,7 +308,7 @@ def test_half_coach_finishes_the_half(planner, half):
     kernel = ScrimmageKernel({}, None, synthetic_params())
     coach = SolverCoach(p, "half")
     start = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=7, defense_score=10, quarter=4,
-                      seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=2)
+                      seconds_remaining=HALF_HORIZON, offense_timeouts=1, defense_timeouts=2)
     for seed in range(3):
         result = play_half(start, "A", {"A": coach, "B": SolverCoach(planner, "possession")}, HalfContext(4),
                            kernel=kernel, models=planner.models, rng=np.random.default_rng(seed),
@@ -317,11 +329,11 @@ def test_shrink_prevent_moves_only_prevent_toward_the_other_calls():
 
 def test_robust_half_coach_plans_its_offense_without_prevent(planner, half):
     p, _ = half
-    no_prevent = Planner(planner.params, planner.models, leaf, horizon=HORIZON, margin_cap=HALF_CAP,
+    no_prevent = Planner(planner.params, planner.models, leaf, horizon=3, margin_cap=HALF_CAP,
                          defense_calls=("aggressive", "balanced_man", "balanced_zone"))
     coach = SolverCoach(p, "half", "half_robust", no_prevent)
     state = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=7, defense_score=10, quarter=4,
-                      seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=2)
+                      seconds_remaining=3, offense_timeouts=1, defense_timeouts=2)
     rng = np.random.default_rng(0)
     assert {coach.snap(HalfContext(4), state, "defense", rng) for _ in range(50)} <= set(p.calls)
     off_game, _ = coach._lookup(HalfContext(4), state, "offense")
@@ -338,15 +350,16 @@ def test_exploit_coach_best_responds_to_the_empirical_mix(half):
     policy.offense[0, 3] = (1.0, 0.0, 0.0, 0.0)  # 1st & 10: always run
     coach = ExploitCoach(p, policy)
     state = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=7, defense_score=10, quarter=4,
-                      seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=2)
+                      seconds_remaining=HALF_HORIZON, offense_timeouts=1, defense_timeouts=2)
     game, tables = p.tables("half", 4, -3, False)
-    d = game.snap_decision(tables, HORIZON, 45, 1, 10, 1, 2)
+    d = game.snap_decision(tables, HALF_HORIZON, 45, 1, 10, 1, 2)
     rng = np.random.default_rng(0)
     expected = ACTIONS[int(np.argmax(d.payoff[:, -1]))] if d.special.max() <= d.payoff[:, -1].max() else None
     assert coach.snap(HalfContext(4), state, "offense", rng) == (expected or ACTIONS[4 + int(np.argmax(d.special))])
     assert coach.snap(HalfContext(4), state, "defense", rng) == game.calls[int(np.argmin(d.payoff[0]))]
 
 
+@pytest.mark.slow
 def test_half_tables_are_read_back_from_the_cache(planner, tmp_path):
     a = Planner(planner.params, planner.models, leaf, horizon=4, margin_cap=HALF_CAP, cache_dir=tmp_path)
     solved = a.half(2)

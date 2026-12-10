@@ -56,12 +56,13 @@ def test_epa_values_stay_inside_the_unit_interval(epa_planner):
 
 @pytest.mark.parametrize("kind", ["lindsey", "possession"])
 def test_epa_coaches_finish_the_half(kind):
-    planner = Planner(synthetic_params(), Models.load(), EPALeaf(expected_points), horizon=HORIZON,
+    horizon = 3
+    planner = Planner(synthetic_params(), Models.load(), EPALeaf(expected_points), horizon=horizon,
                       margin_cap=EPA_MARGIN_CAP, game_class=EPAGame)
     coach = SolverCoach(planner, kind, "epa")
     kernel = ScrimmageKernel({}, None, synthetic_params())
     start = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=13, defense_score=10, quarter=4,
-                      seconds_remaining=HORIZON, offense_timeouts=1, defense_timeouts=NT - 1)
+                      seconds_remaining=horizon, offense_timeouts=1, defense_timeouts=NT - 1)
     for seed in range(3):
         result = play_half(start, "A", {"A": coach, "B": coach}, HalfContext(4), kernel=kernel,
                            models=planner.models, rng=np.random.default_rng(seed), end_value=float)

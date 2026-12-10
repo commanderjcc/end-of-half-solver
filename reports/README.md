@@ -173,6 +173,10 @@ Reproduce the [JSON](insights/summary.json) and four PNGs from the repository ro
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 uv run --locked --with matplotlib python scripts/insights.py
 ```
 
+## Do real calls that agree with `half` do better?
+
+On 20,521 real 2021–2025 end-of-half snaps, each win-probability point a real offensive call gives up against `half`'s equilibrium costs **0.47 [0.32, 0.62]** points of realized nflverse win probability on that play, after state controls (2025 alone: 0.49 [0.26, 0.72]). A baseball-style whole-game comparison is too noisy to confirm it: the closer team won 54.1% [49.6, 58.4] of Q4 games. [Design, robustness and caveats](real-game-validation/README.md)
+
 ## Maximizing EPA instead of win probability
 
 **Question.** What if a coach maximizes expected points added (EPA) instead of win probability, and its defense minimizes the offense's EPA?

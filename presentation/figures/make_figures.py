@@ -19,18 +19,19 @@ from matplotlib import font_manager
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
-INK, MUTED, RULE, ACCENT = "#222831", "#6B7280", "#D1D5DB", "#C2410C"
+# Poster palette (football-mdp poster): ink, grey, blue = short pass, orange = key result.
+INK, MUTED, RULE, ACCENT, BLUE = "#1B1F24", "#8A8F96", "#DCDDDC", "#D55E00", "#0072B2"
 
-# Use the deck's Fira Sans if Tectonic's bundle has it; otherwise matplotlib's default sans.
-fira = sorted(Path.home().glob(".cache/tectonic/bundles/data/*/FiraSans-Regular.otf"))
-if fira:
-    for name in ("FiraSans-Regular.otf", "FiraSans-SemiBold.otf"):
-        path = fira[0].with_name(name)
+# Use the deck's Source Sans Pro if Tectonic's bundle has it; otherwise matplotlib's default sans.
+ssp = sorted(Path.home().glob(".cache/tectonic/bundles/data/*/SourceSansPro-Regular.otf"))
+if ssp:
+    for name in ("SourceSansPro-Regular.otf", "SourceSansPro-Semibold.otf"):
+        path = ssp[0].with_name(name)
         if path.exists():
             font_manager.fontManager.addfont(str(path))
-    plt.rcParams["font.family"] = "Fira Sans"
+    plt.rcParams["font.family"] = "Source Sans Pro"
 plt.rcParams.update({
-    "font.size": 14, "axes.spines.top": False, "axes.spines.right": False,
+    "font.size": 14, "savefig.transparent": False, "figure.facecolor": "white", "axes.spines.top": False, "axes.spines.right": False,
     "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
     "text.color": INK, "pdf.fonttype": 42,
 })
@@ -46,9 +47,9 @@ def drill() -> None:
 
     fig, ax = plt.subplots(figsize=(5.6, 3.4), layout="constrained")
     ax.plot(t, [100 * v for v in no_prevent["value"]], color=MUTED, lw=1.6, ls=(0, (4, 3)))
-    ax.plot(t[: switch + 1], value[: switch + 1], color=INK, lw=3.2, solid_capstyle="round")
+    ax.plot(t[: switch + 1], value[: switch + 1], color=BLUE, lw=3.2, solid_capstyle="round")
     ax.plot(t[switch:], value[switch:], color=ACCENT, lw=3.2, solid_capstyle="round")
-    ax.text(97, value[4] - 3.2, "short pass", color=INK, ha="center", va="top", fontsize=14, weight="semibold")
+    ax.text(97, value[4] - 3.2, "short pass", color=BLUE, ha="center", va="top", fontsize=14, weight="semibold")
     ax.text(45, value[15] - 3.2, "deep pass", color=ACCENT, ha="center", va="top", fontsize=14, weight="semibold")
     ax.text(118, 100 * no_prevent["value"][0] + 1.2, "without Prevent (32.9%)", color=MUTED,
             ha="left", va="bottom", fontsize=13)
@@ -63,7 +64,7 @@ def drill() -> None:
 def prevent_usage() -> None:
     s = json.loads((ROOT / "reports/insights/summary.json").read_text())
     bins = ("91–120 s", "61–90 s", "31–60 s", "1–30 s")
-    fig, axes = plt.subplots(1, 2, figsize=(5.0, 3.4), layout="constrained", sharey=True)
+    fig, axes = plt.subplots(1, 2, figsize=(4.4, 3.2), layout="constrained", sharey=True)
     for ax, q in zip(axes, ("Q2", "Q4"), strict=True):
         cells = [s[q]["clock_bin"][b] for b in bins]
         x = range(len(bins))

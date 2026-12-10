@@ -124,6 +124,28 @@ The empirical coach never spikes, goes for two or kicks onside: its policies hav
 
 Points per half are paired differences over the same scenarios and seeds. Their intervals are 95% bootstrap intervals over scenarios, like the scores. The behaviour counts pool every game a coach played in either tournament (`tournament-epa/games.jsonl` and `tournament/games.jsonl`).
 
+## MCTS with expected points at the bottom
+
+**Question.** Does Monte Carlo tree search do better with EP as its leaf heuristic instead of random rollouts?
+
+**Coach** (`mcts-epa`, `EPAMCTSCoach` in `mcts.py`). Each decision searches the full simulator from scratch, opponent possessions included. There are no rollouts. Each trajectory descends the tree, expands one node and scores it with margin + EP. Pending tries and kicks use the EPA continuation, and a running-clock dead ball plays its clock decision before it is scored. Ends of the half are worth their points, as for the EPA coaches, so this coach maximizes expected net points, not win probability. Each side picks calls with UCB on its mean reward, which is the points gained since the root (14 points to a reward of 1). The mixed strategy is the visit frequencies. Exp3, which the original `mcts` coach uses, barely moved off uniform on gaps of a few points: on a synthetic field goal decision it chose the kick 15–31% of the time after 256–1,024 simulations, against 75–98% for UCB.
+
+**Results** (`--quick`: 40 scenarios per quarter, 2 reps, both seats, solvers planned to 10 yards to go; 512 simulations per decision; all 960 games completed; `tournament-mcts-epa-quick/`). Quick intervals are wide; confirm with a full run before relying on them.
+
+| X vs Y | Q2 score | Q2 points | Q4 score | Q4 points |
+| --- | --- | --- | --- | --- |
+| MCTS-EPA vs Empirical | 0.504 [0.488, 0.520] | +0.36 [−0.14, +0.85] | 0.503 [0.459, 0.547] | +0.59 [+0.07, +1.09] |
+| MCTS-EPA vs EPA possession solver | 0.477 [0.462, 0.493] | −0.72 [−1.25, −0.19] | 0.466 [0.425, 0.509] | −1.09 [−1.66, −0.56] |
+| MCTS-EPA vs WP possession solver | 0.483 [0.465, 0.501] | −0.38 [−0.93, +0.17] | **0.403** [0.356, 0.447] | +0.03 [−0.61, +0.70] |
+| *MCTS (Exp3, rollouts, 256 simulations) vs Empirical* | *0.470* | | *0.438* | |
+| *MCTS (Exp3, rollouts, 256 simulations) vs WP possession solver* | *0.424* | | *0.375* | |
+
+**How it does.**
+- It now plays real coaches even on wins and outscores them in Q4 by about half a point per half. The rollout version lost to real coaches in both quarters, although at half the simulation budget (italic rows, from PR #12's quick run).
+- It does not reach the solver it approximates. The EPA possession solver outscores it by 0.7 (Q2) and 1.1 (Q4) points per half.
+- Like the other EPA coaches, it loses Q4 wins to the win-probability solver (0.403) with no points edge: it does not value running out the clock.
+- At about 2.5 seconds per decision on one CPU, the 960 games took an hour on a 24-CPU node.
+
 ## Tests the conjectures have survived (and where they are weakest)
 
 **Win-probability leaf.** Fit on 2021–24 regular-season snaps (158,717) and scored on the untouched 2025 season (38,770 snaps):
@@ -159,8 +181,10 @@ OMP_NUM_THREADS=1 uv run --with matplotlib python scripts/strategy_maps.py
 uv run python scripts/fit_expected_points.py                    # EP model + expected_points.json (~5 s)
 OMP_NUM_THREADS=1 uv run python scripts/tournament.py --pairs "epa|empirical,epa-possession|empirical,lindsey|epa" \
     --scenarios 100 --reps 4 --workers 24 --output reports/tournament-epa         # 38 min on 24 ORC CPUs
+sbatch scripts/tournament.sbatch --quick --pairs "mcts-epa|empirical,mcts-epa|possession,mcts-epa|epa-possession" \
+    --mcts-simulations 512 --mcts-depth 80 --output reports/tournament-mcts-epa-quick  # 1 h on 24 ORC CPUs
 ```
 
 Solved tables are cached as half-precision snap values under `data/game/tables/<fingerprint>/` (about 30 MB each; Git-ignored). The fingerprint covers the kernel parameters, the leaf, the planning code and the models' context. On this VM, scikit-learn's histogram trees must run with one OpenMP thread (`value.py` pins it), or they run about 100 times slower.
 
-Files: `tournament/`, `tournament-no-prevent/` and `tournament-epa/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), `strategy_maps.json` and figures, `win_probability.json`.
+Files: `tournament/`, `tournament-no-prevent/`, `tournament-epa/` and `tournament-mcts-epa-quick/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), `strategy_maps.json` and figures, `win_probability.json`.

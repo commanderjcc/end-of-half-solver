@@ -1,0 +1,134 @@
+{
+ "season": 2024,
+ "scenarios_per_quarter": 40,
+ "reps": 2,
+ "max_to_go": 10,
+ "seconds": 3599,
+ "solver_defense_calls": "all four",
+ "mcts_simulations": 512,
+ "mcts_depth": 80,
+ "seed": 2026,
+ "scenario_pool": {
+  "2": 240,
+  "4": 193
+ },
+ "status": {
+  "complete": 960
+ },
+ "results": [
+  {
+   "pair": "mcts-epa|empirical",
+   "x": "mcts-epa",
+   "y": "empirical",
+   "quarter": 2,
+   "scenarios": 40,
+   "games": 160,
+   "x_score": 0.504346630550676,
+   "ci95": [
+    0.48805886205730264,
+    0.5198943665425046
+   ],
+   "x_points": 0.35625,
+   "points_ci95": [
+    -0.14390624999999999,
+    0.85
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts-epa|empirical",
+   "x": "mcts-epa",
+   "y": "empirical",
+   "quarter": 4,
+   "scenarios": 40,
+   "games": 160,
+   "x_score": 0.503125,
+   "ci95": [
+    0.459375,
+    0.546875
+   ],
+   "x_points": 0.59375,
+   "points_ci95": [
+    0.075,
+    1.09375
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts-epa|epa-possession",
+   "x": "mcts-epa",
+   "y": "epa-possession",
+   "quarter": 2,
+   "scenarios": 40,
+   "games": 160,
+   "x_score": 0.47738466785732303,
+   "ci95": [
+    0.46152959305730445,
+    0.49290019930807477
+   ],
+   "x_points": -0.71875,
+   "points_ci95": [
+    -1.25,
+    -0.19375
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts-epa|epa-possession",
+   "x": "mcts-epa",
+   "y": "epa-possession",
+   "quarter": 4,
+   "scenarios": 40,
+   "games": 160,
+   "x_score": 0.465625,
+   "ci95": [
+    0.425,
+    0.509375
+   ],
+   "x_points": -1.09375,
+   "points_ci95": [
+    -1.65625,
+    -0.55625
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts-epa|possession",
+   "x": "mcts-epa",
+   "y": "possession",
+   "quarter": 2,
+   "scenarios": 40,
+   "games": 160,
+   "x_score": 0.4827381947692998,
+   "ci95": [
+    0.4648620590137497,
+    0.5005643284737523
+   ],
+   "x_points": -0.375,
+   "points_ci95": [
+    -0.925,
+    0.16890624999999915
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "mcts-epa|possession",
+   "x": "mcts-epa",
+   "y": "possession",
+   "quarter": 4,
+   "scenarios": 40,
+   "games": 160,
+   "x_score": 0.403125,
+   "ci95": [
+    0.35625,
+    0.446875
+   ],
+   "x_points": 0.025,
+   "points_ci95": [
+    -0.61265625,
+    0.7
+   ],
+   "dropped_games": 0
+  }
+ ]
+}

@@ -110,6 +110,11 @@ budgets make iteration cheaper but noisier. This is an experimental strategy,
 with no equilibrium guarantee or measured improvement on fitted-data games yet.
 Existing default tournament pairings and table coaches are unchanged.
 
+`mcts-epa` searches the same way, with expected points as the heuristic at the
+bottom of the tree instead of rollouts; it needs the EP model from
+`scripts/fit_expected_points.py`. See "MCTS with expected points at the bottom"
+in `reports/README.md`.
+
 ## Updating football-mdp
 
 Bump `rev` in `pyproject.toml` and run `uv lock`. The table cache key covers the kernel parameters, leaf, models and this package's planning code, but not football-mdp's source. If football-mdp changes how a transition behaves, delete `data/game/tables/` before you rerun anything.

@@ -1,0 +1,216 @@
+% TikZ graphics for the PPTX deck, one cropped page per picture.
+% Built by pptx/build_pptx.py (Tectonic), rasterized at 300 dpi. Content copied from main.tex.
+\documentclass[11pt,tikz,border=4pt]{standalone}
+\usepackage[default]{sourcesanspro}
+\usepackage{amsmath,xcolor}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,shapes.geometric}
+\newcommand{\coach}[1]{\texttt{#1}}
+\definecolor{ink}{HTML}{1B1F24}
+\definecolor{muted}{HTML}{5F6265}
+\definecolor{grey}{HTML}{6B7075}
+\definecolor{rule}{HTML}{DCDDDC}
+\definecolor{dkgreen}{HTML}{1B4A1E}
+\definecolor{field}{HTML}{3E8939}
+\definecolor{fieldalt}{HTML}{357930}
+\definecolor{kernel}{HTML}{D55E00}
+\definecolor{kernelsoft}{HTML}{FBF0E8}
+\definecolor{blue}{HTML}{0072B2}
+\definecolor{bluesoft}{HTML}{E8F2F8}
+\definecolor{good}{HTML}{007A5A}
+\definecolor{goodsoft}{HTML}{EEF3EA}
+\definecolor{pink}{HTML}{CC79A7}
+\definecolor{pend}{HTML}{DC2626}
+% Pale field for content slides.
+\definecolor{lfield}{HTML}{E3EDDC}
+\definecolor{lfieldalt}{HTML}{DCE8D4}
+\definecolor{lline}{HTML}{F4F8F1}
+\definecolor{lnum}{HTML}{CBDCC1}
+\colorlet{accent}{kernel}
+% Orange for text and white-on-orange cells (4.8:1 on white).
+\colorlet{kerntxt}{kernel!88!black}
+
+% \srow{y}{label}{q2}{q2lo}{q2hi}{q4}{q4lo}{q4hi}{colour}. A CI below 0.36 ends in an arrow at the axis.
+\newcommand{\stripx}[1]{(#1-0.36)*14}
+\newcommand{\stripaxes}[1]{% #1 = lowest y
+  \foreach \off/\q in {0/Q2, 4.85/Q4}{
+    \draw[rule] (\off,0.45) -- (\off+3.64,0.45);
+    \draw[ink,thick] ({\off+\stripx{0.5}},0.6) -- ({\off+\stripx{0.5}},#1-0.35);
+    \foreach \v in {0.40,0.45,0.55,0.60}{
+      \draw[rule] ({\off+\stripx{\v}},0.45) -- ({\off+\stripx{\v}},#1-0.35);}
+    \foreach \v in {0.40,0.60}{\node[muted,font=\scriptsize] at ({\off+\stripx{\v}},0.75) {\v};}
+    \node[ink,font=\scriptsize\bfseries] at ({\off+\stripx{0.5}},0.75) {0.50};
+    \node[ink,font=\small\bfseries,anchor=south] at ({\off+1.82},0.95) {\q};}
+}
+\newcommand{\sbar}[5]{% offset, y, value, lo, hi. Colour in \scol
+  \pgfmathsetmacro\sblo{max(#4,0.36)}%
+  \pgfmathtruncatemacro\sbcut{(#4<0.36)?1:0}%
+  \ifnum\sbcut=1
+    \draw[\scol,line width=1.2pt,-{Stealth[length=6pt,width=7pt]}] ({#1+\stripx{#5}},#2) -- ({#1+\stripx{\sblo}-0.05},#2);
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#5}},#2-0.09) -- ++(0,0.18);
+  \else
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#4}},#2) -- ({#1+\stripx{#5}},#2);
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#4}},#2-0.09) -- ++(0,0.18);
+    \draw[\scol,line width=1.2pt] ({#1+\stripx{#5}},#2-0.09) -- ++(0,0.18);
+  \fi
+  \filldraw[fill=white,draw=\scol,line width=1.1pt] ({#1+\stripx{#3}},#2) circle (1.7pt);
+  \node[\scol!88!black,font=\footnotesize\bfseries,anchor=west] at ({#1+3.7},#2) {#3};}
+\newcommand{\srow}[9]{%
+  \def\scol{#9}%
+  \node[anchor=east,font=\small,text=#9!88!black] at (-0.25,#1) {#2};
+  \sbar{0}{#1}{#3}{#4}{#5}\sbar{4.85}{#1}{#6}{#7}{#8}}
+% Head-to-head marks vs half, right of a strip: \hres{y}{Q2 result}{Q4 result}, result in tie/loss/self.
+\def\hctie{ink}\def\hcloss{grey}
+\newcommand{\hres}[3]{%
+  \node[font=\footnotesize\bfseries,text=\csname hc#2\endcsname] at (10.4,#1) {#2};
+  \node[font=\footnotesize\bfseries,text=\csname hc#3\endcsname] at (11.4,#1) {#3};}
+% Run tag right of a strip row: \stag{y}{text}.
+\newcommand{\stag}[2]{\node[muted,font=\scriptsize,anchor=west] at (9.95,#1) {#2};}
+\newcommand{\striplegend}{\fine{Score of X vs Y: X's average win probability over both seats. 0.50 is even. Bars: 95\% CI.}}
+\begin{document}
+% 1 baseball tree
+\begin{tikzpicture}[font=\small,
+    mx/.style={regular polygon,regular polygon sides=3,draw=ink,fill=white,inner sep=1.5pt,minimum size=0.75cm},
+    mn/.style={regular polygon,regular polygon sides=3,shape border rotate=180,draw=ink,inner sep=1.5pt,minimum size=0.75cm},
+    ch/.style={circle,draw=kernel,fill=kernelsoft,thick,minimum size=0.55cm},
+    lf/.style={font=\footnotesize,color=muted}]
+  \node[mx] (b) at (0,0) {};
+  \node[above=0.05 of b,lf] {batter (offense)};
+  \node[mn] (p1) at (-1.6,-1.25) {};
+  \node[mn] (p2) at (1.6,-1.25) {};
+  \node[left=0.05 of p1,lf,align=right] {pitcher:\\pitch, walk\\or relieve};
+  \draw (b) -- node[lf,above left]{stay} (p1);
+  \draw (b) -- node[lf,above right]{pinch hit} (p2);
+  \node[ch] (c1) at (-1.6,-2.6) {};
+  \node[ch] (c2) at (1.6,-2.6) {};
+  \draw (p1) -- (c1); \draw (p2) -- (c2);
+  \node[lf] at (-2.4,-2.6) {chance};
+  \foreach \c in {c1,c2}{
+    \draw[kernel] (\c) -- ++(-0.55,-0.9) node[below,font=\footnotesize,ink]{out};
+    \draw[kernel] (\c) -- ++(0.55,-0.9) node[below,font=\footnotesize,ink]{HR};}
+  \node[font=\footnotesize,kerntxt,align=center] at (0,-4.25) {chance = matchup model};
+\end{tikzpicture}
+% 2 pipeline
+\begin{tikzpicture}[font=\small,node distance=0.22cm,
+    st/.style={draw=blue,fill=bluesoft,rounded corners=2pt,minimum height=1.0cm,align=center,inner sep=4pt},
+    given/.style={st,draw=dkgreen,fill=goodsoft},
+    hard/.style={st,draw=kernel,fill=kernelsoft,thick}]
+  \node[given] (a) {state $s_t$\\calls $(o,d)$};
+  \node[st,right=of a] (b) {pre-snap\\foul?};
+  \node[hard,right=of b] (c) {\textbf{scrimmage}\\\textbf{kernel}};
+  \node[st,right=of c] (d) {live\\foul?};
+  \node[st,right=of d] (e) {penalty\\administration};
+  \node[st,right=of e] (f) {between-play\\clock runoff};
+  \foreach \x/\y in {a/b,b/c,c/d,d/e,e/f} \draw[-{Stealth},muted] (\x) -- (\y);
+  \node[font=\large] at ($(a.north)!0.5!(f.north)+(0,0.9)$) {$P\big(s_{t+1},\,\Delta t \,\big|\, s_t,\ \underbrace{o}_{\text{offense}},\ \underbrace{d}_{\text{defense}}\big)$};
+\end{tikzpicture}
+% 3 kernel
+\begin{tikzpicture}[font=\small,
+    st/.style={draw=kernel,fill=kernelsoft,rounded corners=2pt,align=center,inner sep=5pt,minimum height=1.4cm,text width=3.45cm}]
+  \node[st] (m) {\textbf{result}\\ordinary $\cdot$ incomplete\\sack $\cdot$ INT $\cdot$ lost fumble};
+  \node[st,right=0.4cm of m] (g) {\textbf{gain}\\17 yardage bins, \mbox{$-$99 to +99}};
+  \node[st,right=0.4cm of g] (t) {\textbf{TD or safety}\\gain reaches the goal line};
+  \draw[-{Stealth},muted] (m) -- (g); \draw[-{Stealth},muted] (g) -- (t);
+  \node[font=\Large] at ($(g.north)+(0,1.5)$) {$\eta_{odf} = \beta + A_o + B_d + (AB)_{od} + (AF)_{of} + C_f$};
+  \node[font=\small,muted] at ($(g.north)+(0,0.75)$) {4 offense calls $\times$ 4 defense calls $\times$ 7 field bands, spreads $\sim$ HalfNormal(1)};
+\end{tikzpicture}
+% 4 simultaneous
+\begin{tikzpicture}[font=\small,
+    mx/.style={regular polygon,regular polygon sides=3,draw=ink,inner sep=1.2pt,minimum size=0.65cm},
+    mn/.style={regular polygon,regular polygon sides=3,shape border rotate=180,draw=ink,inner sep=1.2pt,minimum size=0.65cm},
+    ch/.style={circle,draw=kernel,fill=kernelsoft,thick,minimum size=0.5cm}]
+  \node[font=\bfseries] at (0,1.35) {Baseball: alternate};
+  \node[mx] (b) at (0,0) {};
+  \node[mn] (p) at (0,-1.3) {};
+  \node[ch] (c) at (0,-2.6) {};
+  \draw[-{Stealth}] (b) -- node[right,font=\footnotesize,muted]{batter chosen, seen} (p);
+  \draw[-{Stealth}] (p) -- node[right,font=\footnotesize,muted]{pitcher responds} (c);
+  \node[font=\footnotesize,muted] at (0,-3.3) {expectiminimax};
+  \begin{scope}[xshift=6.4cm]
+    \node[font=\bfseries] at (0,1.35) {Football: call at the same time};
+    \foreach \i in {0,...,3}{\foreach \j in {0,...,3}{
+      \draw[rule,fill=white] (\j*0.5-1,-\i*0.5) rectangle ++(0.5,-0.5);}}
+    \fill[kernelsoft] (-0.5,-0.5) rectangle ++(1,-1);
+    \draw[kernel,thick] (-0.5,-0.5) rectangle ++(1,-1);
+    \foreach \l [count=\k from 0] in {run,scr,short,deep}
+      \node[anchor=east,font=\footnotesize] at (-1.05,-\k*0.5-0.25) {\l};
+    \foreach \l [count=\k from 0] in {Prev,Aggr,Man,Zone}
+      \node[font=\footnotesize,rotate=45,anchor=south west] at (\k*0.5-0.72,0.05) {\l};
+    \node[ch] (c2) at (0,-2.85) {};
+    \draw[-{Stealth}] (0,-2.05) -- (c2);
+    \node[font=\footnotesize,muted,align=center] at (0,-3.55) {mixed equilibrium $\max_p\min_q p^\top V q$};
+    \node[font=\footnotesize,kerntxt,align=left,anchor=west] at (1.25,-1) {Shapley and Snow\\support (2$\times$2 here)};
+  \end{scope}
+\end{tikzpicture}
+% 5 backward
+\begin{tikzpicture}[font=\small]
+  \draw[-{Stealth},muted] (11,0) -- (-0.3,0);
+  \node[muted,font=\footnotesize] at (11,-0.35) {0:00};
+  \node[muted,font=\footnotesize] at (0,-0.35) {2:00};
+  \node[muted,font=\footnotesize] at (5.5,-0.35) {clock seconds (solve right to left)};
+  \foreach \x in {0.5,1.5,...,7.5}{
+    \foreach \y in {0.6,1.0,1.4,1.8}{\fill[rule] (\x,\y) circle (2.2pt);}}
+  \foreach \x in {9.5,10.5}{
+    \foreach \y in {0.6,1.0,1.4,1.8}{\fill[ink] (\x,\y) circle (2.2pt);}}
+  \foreach \y in {0.6,1.0,1.4,1.8}{\fill[kernel] (8.5,\y) circle (2.6pt);}
+  \draw[kernel,thick,rounded corners] (8.2,0.35) rectangle (8.8,2.05);
+  \node[kerntxt,font=\footnotesize,align=right,anchor=south east] at (8.8,2.15) {solving second $t$: every yard line,\\down, distance and timeouts pair};
+  \node[ink,font=\footnotesize,anchor=south] at (10,2.15) {solved};
+  \draw[-{Stealth},kernel] (9.25,1.2) -- (8.85,1.2);
+\end{tikzpicture}
+% 6 strip: WP possession vs empirical
+\begin{tikzpicture}[x=0.78cm,y=1cm]
+  \stripaxes{0}
+  \srow{0}{WP possession vs empirical}{0.539}{0.532}{0.547}{0.584}{0.562}{0.604}{ink}
+\end{tikzpicture}
+% 7 strip: MCTS
+\begin{tikzpicture}[x=0.86cm,y=1cm]
+  \stripaxes{-1.5}
+  \srow{0}{MCTS, rollouts vs empirical}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}
+  \srow{-0.5}{MCTS, rollouts vs \coach{half}}{0.420}{0.403}{0.437}{0.388}{0.344}{0.433}{muted}
+  \srow{-1.0}{MCTS-EPA vs empirical}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{ink}
+  \srow{-1.5}{MCTS-EPA vs \coach{half}}{0.465}{0.451}{0.479}{0.435}{0.390}{0.481}{ink}
+\end{tikzpicture}
+% 8 strip: half head to head
+\begin{tikzpicture}[x=0.8cm,y=1cm]
+  \stripaxes{-2.4}
+  \node[ink,font=\small\bfseries,anchor=south] at (10.9,0.95) {vs \coach{half}};
+  \foreach \x/\q in {10.4/Q2,11.4/Q4}{\node[ink,font=\scriptsize\bfseries] at (\x,0.75) {\q};}
+  \draw[rule] (9.9,0.45) -- (11.9,0.45);
+  \srow{0}{\coach{\textbf{half}}}{0.550}{0.543}{0.557}{0.581}{0.562}{0.602}{kernel}\node[font=\footnotesize\bfseries,muted] at (10.9,0) {reference};
+  \srow{-0.4}{\coach{half\_exploit}}{0.554}{0.546}{0.563}{0.586}{0.564}{0.609}{good}\hres{-0.4}{tie}{loss}
+  \srow{-0.8}{WP possession}{0.539}{0.532}{0.547}{0.584}{0.562}{0.604}{ink}\hres{-0.8}{loss}{tie}
+  \srow{-1.2}{EPA possession}{0.531}{0.524}{0.538}{0.546}{0.525}{0.569}{ink}\hres{-1.2}{loss}{loss}
+  \srow{-1.6}{EPA one-snap}{0.527}{0.520}{0.534}{0.517}{0.498}{0.537}{ink}\hres{-1.6}{loss}{loss}
+  \srow{-2.0}{MCTS-EPA}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{muted}\hres{-2.0}{loss}{loss}
+  \srow{-2.4}{MCTS, rollouts}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}\hres{-2.4}{loss}{loss}
+\end{tikzpicture}
+% 9 strip: attempts to beat half
+\begin{tikzpicture}[x=0.68cm,y=1cm]
+  \stripaxes{-1.0}
+  \srow{0}{\coach{half\_exploit} vs \coach{half}}{0.501}{0.493}{0.509}{0.471}{0.450}{0.491}{good}\stag{0}{final tournament}
+  \srow{-0.5}{no Prevent vs \coach{half}}{0.502}{0.496}{0.509}{0.494}{0.478}{0.508}{ink}\stag{-0.5}{separate run}
+  \srow{-1.0}{\coach{rl} vs \coach{half}}{0.500}{0.500}{0.501}{0.501}{0.496}{0.505}{blue}\stag{-1.0}{separate run}
+\end{tikzpicture}
+% 10 offense mix bars
+\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
+  \fill[rule] (0,0) rectangle (5,0.5); \fill[kerntxt] (0,0) rectangle (0.65,0.5);
+  \node[anchor=east] at (-0.1,0.25) {Q4}; \node[anchor=west,kerntxt] at (0.7,0.25) {\textbf{13\%}};
+  \fill[rule] (0,-0.8) rectangle (5,-0.3); \fill[kerntxt] (0,-0.8) rectangle (2.3,-0.3);
+  \node[anchor=east] at (-0.1,-0.55) {Q2}; \node[anchor=west,white] at (0.05,-0.55) {\textbf{46\%}};
+\end{tikzpicture}
+% 11 drill
+\begin{tikzpicture}[x=1cm,y=1cm,font=\normalsize,
+    c/.style={minimum width=1.3cm,minimum height=0.8cm,rounded corners=1pt}]
+  \foreach \t [count=\i from 0] in {2:00,1:30,1:00,0:45,0:30,0:20,0:10,0:05}
+    \node[muted] at (\i*1.4,0.8) {\t};
+  \node[anchor=east] at (-0.9,0) {down 3};
+  \foreach \i in {0,1}{\node[c,fill=blue,text=white] at (\i*1.4,0) {short};}
+  \foreach \i in {2,...,7}{\node[c,fill=kerntxt,text=white] at (\i*1.4,0) {deep};}
+  \node[anchor=east] at (-0.9,-1.0) {down 7};
+  \node[c,fill=blue,text=white] at (0,-1.0) {short};
+  \foreach \i in {1,...,7}{\node[c,fill=kerntxt,text=white] at (\i*1.4,-1.0) {deep};}
+  \node[anchor=east] at (-0.9,-2.0) {up 3};
+  \foreach \i in {0,...,5}{\node[c,fill=goodsoft,draw=good,text=ink] at (\i*1.4,-2.0) {run};}
+  \foreach \i in {6,7}{\node[c,fill=muted,text=white] at (\i*1.4,-2.0) {kneel};}
+\end{tikzpicture}
+\end{document}

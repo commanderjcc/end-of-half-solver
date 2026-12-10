@@ -1,9 +1,16 @@
 #!/bin/sh
-# Build the deck with Tectonic and render every page to PNG for inspection.
+# The talk deck is main.pptx (speaker notes included), built by pptx/build_pptx.py:
+#   ./build.sh pptx     -> presentation/main.pptx, then scans it for dashes, semicolons and Lindsey
+# The older Beamer version:
 #   ./build.sh          -> presentation/main.pdf
 #   ./build.sh render   -> also presentation/render/page-NN.png
 set -e
 cd "$(dirname "$0")"
+if [ "$1" = pptx ]; then
+  PATH="$HOME/.local/bin:$PATH" uv run --no-project --with python-pptx --with pymupdf --with matplotlib python pptx/build_pptx.py
+  uv run --no-project --with python-pptx python pptx/scan.py main.pptx
+  exit 0
+fi
 PATH="$HOME/.local/bin:$PATH" tectonic --keep-logs main.tex
 if [ "$1" = render ]; then
   mkdir -p render

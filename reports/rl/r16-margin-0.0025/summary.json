@@ -1,0 +1,46 @@
+{
+ "season": 2024,
+ "scenarios_per_quarter": 150,
+ "reps": 16,
+ "max_to_go": 10,
+ "seconds": 482,
+ "solver_defense_calls": "all four",
+ "seed": 7,
+ "scenario_pool": {
+  "2": 240,
+  "4": 193
+ },
+ "status": {
+  "complete": 9600
+ },
+ "results": [
+  {
+   "pair": "rl|half",
+   "x": "rl",
+   "y": "half",
+   "quarter": 2,
+   "scenarios": 150,
+   "games": 4800,
+   "x_score": 0.49952705804837894,
+   "ci95": [
+    0.4984299497703129,
+    0.5006116234651596
+   ],
+   "dropped_games": 0
+  },
+  {
+   "pair": "rl|half",
+   "x": "rl",
+   "y": "half",
+   "quarter": 4,
+   "scenarios": 150,
+   "games": 4800,
+   "x_score": 0.49875,
+   "ci95": [
+    0.49333333333333335,
+    0.5045833333333334
+   ],
+   "dropped_games": 0
+  }
+ ]
+}

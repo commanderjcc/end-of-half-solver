@@ -11,7 +11,8 @@ import pandas as pd
 from tournament import summarize
 
 BASELINES = ("empirical", "half")
-COACH_ORDER = ("empirical", "lindsey", "possession", "half", "epa", "epa-possession", "mcts", "mcts-epa")
+COACH_ORDER = ("empirical", "lindsey", "possession", "half", "half_exploit", "rl",
+               "epa", "epa-possession", "mcts", "mcts-epa")
 SETTINGS = ("season", "seed", "paired_seeds", "scenarios_per_quarter", "max_to_go", "solver_defense_calls",
             "mcts_simulations", "mcts_depth")
 
@@ -20,6 +21,13 @@ def verify_run(run: Path, draw: pd.DataFrame, settings: dict) -> dict:
     summary = json.loads((run / "summary.json").read_text())
     if any(summary[k] != settings[k] for k in SETTINGS):
         raise ValueError(f"{run} has different tournament settings")
+
+    empirical_seasons = settings.get("empirical_seasons", list(range(2021, settings["season"])))
+    if summary.get("empirical_seasons", empirical_seasons) != empirical_seasons:
+        raise ValueError(f"{run} has a different empirical policy training window")
+    if any("half_exploit" in (r["x"], r["y"]) for r in summary["results"]) \
+            and summary.get("exploit_seasons", empirical_seasons) != empirical_seasons:
+        raise ValueError(f"{run} has a different exploit policy training window")
 
     n = summary.get("scenario_limit", settings["scenarios_per_quarter"])
     selected = draw.groupby("qtr").head(n)
@@ -153,6 +161,7 @@ def main() -> None:
     draw = pd.read_csv(draw_file)
     first_summary = json.loads((first / "summary.json").read_text())
     settings = {key: first_summary[key] for key in SETTINGS}
+    settings["empirical_seasons"] = first_summary.get("empirical_seasons", list(range(2021, settings["season"])))
     if not settings["paired_seeds"] or draw.groupby("qtr").size().to_dict() != {
         q: settings["scenarios_per_quarter"] for q in (2, 4)
     }:
@@ -165,6 +174,7 @@ def main() -> None:
     markdown = table(results, coaches)
 
     args.output.mkdir(parents=True, exist_ok=True)
+    (args.output / "table.md").write_text(markdown + "\n")
     (args.output / "scenarios.csv").write_bytes(draw_file.read_bytes())
     status = {"complete": sum(run["status"]["complete"] for run in summaries.values()),
               "unsupported": 0, "failed": 0}

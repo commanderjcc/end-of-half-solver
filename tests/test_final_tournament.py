@@ -50,12 +50,15 @@ def test_verify_subset_and_reverse_matchup(paired_run):
     assert reverse["ci95"] == pytest.approx([0.4, 0.4])
 
 
-@pytest.mark.parametrize("corruption", ["seed", "seat", "status", "score", "scenario"])
+@pytest.mark.parametrize("corruption", ["seed", "seat", "status", "score", "scenario", "empirical"])
 def test_verify_rejects_corrupted_run(paired_run, corruption):
     path, draw, settings = paired_run
-    if corruption == "score":
+    if corruption in ("score", "empirical"):
         summary = json.loads((path / "summary.json").read_text())
-        summary["results"][0]["x_score"] = 0.9
+        if corruption == "score":
+            summary["results"][0]["x_score"] = 0.9
+        else:
+            summary["empirical_seasons"] = [2024]
         (path / "summary.json").write_text(json.dumps(summary))
     elif corruption == "scenario":
         draw.iloc[[1, 3]].to_csv(path / "scenarios.csv", index=False)
@@ -72,3 +75,19 @@ def test_reject_duplicate_run_names_before_loading(monkeypatch):
     with pytest.raises(SystemExit) as error:
         report.main()
     assert error.value.code == 2
+
+
+def test_exploit_training_window_must_match_empirical(paired_run):
+    path, draw, settings = paired_run
+    games = pd.read_json(path / "games.jsonl", lines=True)
+    games["pair"] = "half_exploit|empirical"
+    games.to_json(path / "games.jsonl", orient="records", lines=True)
+    summary = json.loads((path / "summary.json").read_text())
+    summary["results"] = report.summarize(games)
+    summary["exploit_seasons"] = [2021, 2022, 2023]
+    (path / "summary.json").write_text(json.dumps(summary))
+    report.verify_run(path, draw, settings)
+    summary["exploit_seasons"] = [2024]
+    (path / "summary.json").write_text(json.dumps(summary))
+    with pytest.raises(ValueError, match="exploit policy training window"):
+        report.verify_run(path, draw, settings)

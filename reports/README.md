@@ -39,6 +39,43 @@ Penalties stay in the simulator. None of the solvers plan for them, so the tourn
 
 Each snap's matrix game is solved exactly (Shapley–Snow kernels, `game/matrix.py`). Every solved table is reused across games. All 182 tables (2 coaches × Q4 margins −16..16 and Q2 margins −14..14 × who receives the second-half kickoff) take about 4 CPU-hours to compute.
 
+## Final tournament
+
+**Final: Stage 2 improvement winner included.** One shared 2024 draw, seed 2026,
+max-to-go 20, all four defensive calls. Table/EPA/`half_exploit` coaches use
+100 scenarios × 4 reps per quarter; MCTS uses IDs 0–59 (Q2) and 100–159 (Q4),
+reps 0–1, from that same draw, with 512 simulations and depth 80. Both seats
+share their scenario/repetition seed across matchups. All **22,720 games
+completed; zero failed or unsupported**.
+
+Each cell is **paired win-probability score [95% scenario-bootstrap CI] · paired
+net-point advantage per half**. Q2 scores use the halftime win-probability leaf;
+Q4 scores count a tie as half a win. Intervals use 2,000 paired bootstrap draws.
+
+| Coach | Q2 vs empirical | Q4 vs empirical | Q2 vs half | Q4 vs half |
+| --- | ---: | ---: | ---: | ---: |
+| empirical | 0.500 [0.500, 0.500] · +0.00 pt | 0.500 [0.500, 0.500] · +0.00 pt | 0.450 [0.443, 0.457] · -1.39 pt | 0.419 [0.398, 0.438] · -0.38 pt |
+| lindsey | 0.522 [0.514, 0.529] · +0.56 pt | 0.568 [0.547, 0.589] · +0.33 pt | 0.477 [0.469, 0.485] · -0.71 pt | 0.472 [0.453, 0.491] · -0.23 pt |
+| possession | 0.539 [0.532, 0.547] · +1.08 pt | 0.584 [0.562, 0.604] · +0.49 pt | 0.491 [0.484, 0.498] · -0.16 pt | 0.496 [0.479, 0.513] · +0.06 pt |
+| half | 0.550 [0.543, 0.557] · +1.39 pt | 0.581 [0.562, 0.602] · +0.38 pt | 0.500 [0.500, 0.500] · +0.00 pt | 0.500 [0.500, 0.500] · +0.00 pt |
+| half_exploit | 0.554 [0.546, 0.563] · +1.54 pt | 0.586 [0.564, 0.609] · +0.60 pt | 0.501 [0.493, 0.509] · -0.02 pt | 0.471 [0.450, 0.491] · -0.22 pt |
+| epa | 0.527 [0.520, 0.534] · +0.89 pt | 0.517 [0.498, 0.537] · +0.91 pt | 0.490 [0.481, 0.499] · -0.09 pt | 0.452 [0.434, 0.469] · +0.89 pt |
+| epa-possession | 0.531 [0.524, 0.538] · +1.10 pt | 0.546 [0.525, 0.569] · +1.36 pt | 0.493 [0.486, 0.499] · +0.03 pt | 0.474 [0.453, 0.493] · +1.08 pt |
+| mcts | 0.475 [0.460, 0.489] · -0.84 pt | 0.440 [0.398, 0.483] · -0.83 pt | 0.420 [0.403, 0.437] · -2.23 pt | 0.388 [0.344, 0.433] · -0.86 pt |
+| mcts-epa | 0.507 [0.494, 0.520] · +0.32 pt | 0.527 [0.492, 0.562] · +0.97 pt | 0.465 [0.451, 0.479] · -0.85 pt | 0.435 [0.390, 0.481] · +0.54 pt |
+
+`half` is the strongest common head-to-head baseline: it ties `half_exploit` in Q2
+and `possession` in Q4. `half_exploit` has the highest mean against empirical,
+but ties `half` in Q2 (0.501 [0.493, 0.509]) and loses in Q4
+(0.471 [0.450, 0.491]). These results are conditional on the fitted simulator and leaf.
+
+An RL coach (approximate policy iteration on top of half, separate evaluation) tied half; not included in this table.
+
+![Final tournament score intervals](tournament-final/forest.png)
+
+[Settings, exact reproduction commands and fitted-artifact hashes](tournament-final/README.md) ·
+[Verification and review ledger](tournament-final/verification.md).
+
 ## Tournament
 
 Scenarios are the first scrimmage snap with two minutes or less left in Q2 or Q4 of each 2024 regular-season game. Q4 margins are within ±16 and Q2 margins within ±14 (240 Q2 and 193 Q4 situations). Then 100 per quarter are sampled (150 for the no-Prevent run, a separate draw). Each pairing plays every scenario 4 times from **both seats**, with the same seed for both seats. Coach X's score is ½[U_A(X as A) + 1 − U_A(Y as A)], where U_A is team A's end-of-half win probability. Above 0.500, X did better from identical situations. Intervals are 95% bootstrap intervals over scenarios. All 4,800 games completed, none unsupported.

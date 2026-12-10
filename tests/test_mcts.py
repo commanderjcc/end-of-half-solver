@@ -9,7 +9,8 @@ from football_transition.transition import Models
 from test_game import leaf, synthetic_params
 
 from end_of_half.coaches import Planner
-from end_of_half.mcts import MCTSCoach, SearchResult, _Bandit
+from end_of_half.epa import SCALE
+from end_of_half.mcts import _UCB, EPAMCTSCoach, MCTSCoach, SearchResult, _Bandit
 from end_of_half.play import HalfContext, play_half
 
 
@@ -179,3 +180,56 @@ def test_search_budget_and_clock_stage_validation(coach):
         MCTSCoach(coach.planner, coach.kernel, simulations=0)
     with pytest.raises(ValueError, match="running/ready"):
         coach.search(HalfContext(4), state(), np.random.default_rng(0), stage="clock")
+
+
+@pytest.fixture(scope="module")
+def epa_coach():
+    from test_epa import expected_points
+
+    from end_of_half.epa import EPAGame, EPALeaf
+
+    params = synthetic_params()
+    planner = Planner(params, Models.load(), EPALeaf(expected_points), defense_calls=("balanced_zone",),
+                      game_class=EPAGame)
+    return EPAMCTSCoach(planner, ScrimmageKernel({}, None, params), simulations=1024)
+
+
+def test_epa_search_scores_new_nodes_without_rollouts(epa_coach, monkeypatch):
+    monkeypatch.setattr(epa_coach, "_rollout_actions", lambda *a: pytest.fail("EPA search must not roll out"))
+    result = epa_coach.search(HalfContext(4), state(), np.random.default_rng(0))
+    fg = result.offense_actions.index("field_goal")
+    assert result.offense[fg] > 0.8  # three points beats every other 4th-and-5 call with one second left
+    assert 0.5 < result.value < 0.5 + 3 / 28 + 0.01  # reward: points gained over the root, 14 points to 1
+    assert result.nodes <= result.simulations
+    np.testing.assert_allclose(result.offense.sum(), 1)
+
+
+def test_ucb_prefers_the_higher_mean_despite_noise():
+    bandit = _UCB(("low", "high"), 0.05)
+    rng = np.random.default_rng(0)
+    for _ in range(2000):
+        i, _ = bandit.draw(rng)
+        bandit.update(i, 1.0, 0.5 + 0.03 * i + rng.normal(0, 0.1))
+    assert bandit.strategy[1] > 0.8
+
+
+def test_epa_rewards_are_points_gained_and_zero_sum(epa_coach):
+    start = state()  # offense down 2
+    assert epa_coach._reward(0.5 + -2 / SCALE, start) == pytest.approx(0.5)
+    assert epa_coach._reward(0.5 + 1 / SCALE, start) == pytest.approx(0.5 + 3 / 28)
+    assert epa_coach._reward(0.5 + 40 / SCALE, start) == 1.0
+    for points in (-9.0, 1.5, 30.0):
+        up = epa_coach._reward(0.5 + points / SCALE, start)
+        flipped = replace(start, offense="B", defense="A", offense_score=2, defense_score=0)
+        assert epa_coach._reward(0.5 - points / SCALE, flipped) == pytest.approx(1 - up)
+    # Q4 ends at the final margin in points, not a win.
+    assert epa_coach._end(4, 3, False) == pytest.approx(0.5 + 3 / SCALE)
+
+
+def test_epa_search_plays_a_complete_half(epa_coach):
+    small = EPAMCTSCoach(epa_coach.planner, epa_coach.kernel, simulations=16, max_depth=20)
+    start = GameState("A", "B", 45, down=1, yards_to_go=10, offense_score=13, defense_score=10, quarter=4,
+                      seconds_remaining=40, offense_timeouts=1, defense_timeouts=1)
+    result = play_half(start, "A", {"A": small, "B": small}, HalfContext(4), kernel=small.kernel,
+                       models=small.planner.models, rng=np.random.default_rng(1), end_value=float)
+    assert result.status == "complete"

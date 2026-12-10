@@ -1,7 +1,8 @@
 """Budgeted Monte Carlo tree search in the full, two-coach simulator.
 
-Independent Exp3 bandits choose simultaneous actions without observing the
-other coach's draw. Return average strategies, not the most visited pure
+Independent bandits (Exp3 for ``MCTSCoach``, decoupled UCB for
+``EPAMCTSCoach``) choose simultaneous actions without observing the other
+coach's draw. Return average strategies, not the most visited pure
 move: a zero-sum call game can require mixing. This is an experimental
 approximation, not an equilibrium certificate. Chance is sampled afresh;
 whole-second/yard keys pool nearby outcomes without rounding simulated states.
@@ -17,6 +18,7 @@ from football_transition.transition.clock import ClockDecision
 from football_transition.transition.step import step
 
 from .coaches import Planner, kneel_out
+from .epa import SCALE, EPAContinuation
 from .laws import FG_MAX_YARDLINE, PUNT_MIN_YARDLINE
 from .play import HalfContext, Side
 from .possession import Continuation
@@ -46,6 +48,37 @@ class _Bandit:
         return self.total / self.visits
 
 
+class _UCB:
+    """Decoupled UCT: UCB1 on this side's mean reward; the strategy is the visit frequencies.
+
+    Mean rewards average out chance, so it learns from small point gaps that
+    Exp3's single-draw importance weights bury in noise. Not guaranteed to
+    reach an equilibrium in every simultaneous game, but usually close.
+    """
+
+    def __init__(self, actions: tuple[str, ...], exploration: float):
+        self.actions, self.c = actions, exploration
+        self.sum = np.zeros(len(actions))
+        self.count = np.zeros(len(actions))
+        self.visits = 0
+
+    def draw(self, rng: np.random.Generator) -> tuple[int, float]:
+        self.visits += 1
+        untried = np.flatnonzero(self.count == 0)
+        if untried.size:
+            return int(rng.choice(untried)), 1.0
+        score = self.sum / self.count + self.c * np.sqrt(np.log(self.visits) / self.count)
+        return int(rng.choice(np.flatnonzero(score == score.max()))), 1.0
+
+    def update(self, i: int, probability: float, reward: float) -> None:
+        self.sum[i] += reward
+        self.count[i] += 1
+
+    @property
+    def strategy(self) -> np.ndarray:
+        return self.count / self.count.sum()
+
+
 @dataclass
 class SearchResult:
     offense_actions: tuple[str, ...]
@@ -68,11 +101,16 @@ class MCTSCoach:
     """
 
     name = "mcts"
+    continuation_class = Continuation
+    rollouts = True  # False: score each newly expanded node with the cutoff value instead
+    bandit = _Bandit
+    default_exploration = 0.2  # Exp3's gamma; UCB's constant
 
     def __init__(self, planner: Planner, kernel, *, simulations: int = 512, max_depth: int = 80,
-                 exploration: float = 0.2):
+                 exploration: float | None = None):
         if simulations < 1 or max_depth < 1:
             raise ValueError("simulations and max_depth must be positive")
+        exploration = self.default_exploration if exploration is None else exploration
         if not 0 < exploration <= 1:
             raise ValueError("exploration must be in (0, 1]")
         self.planner, self.kernel = planner, kernel
@@ -83,7 +121,8 @@ class MCTSCoach:
     def _continuation(self, quarter: int, receives: bool) -> Continuation:
         key = quarter, receives
         if key not in self._continuations:
-            self._continuations[key] = Continuation(self.planner.laws(quarter), self.planner.leaf, receives)
+            self._continuations[key] = self.continuation_class(self.planner.laws(quarter), self.planner.leaf,
+                                                               receives)
         return self._continuations[key]
 
     def _end(self, quarter: int, margin: int, receives: bool) -> float:
@@ -148,6 +187,10 @@ class MCTSCoach:
                                          state.defense_timeouts, receives))
         return own if state.offense == team else 1 - own
 
+    def _reward(self, value: float, start: GameState) -> float:
+        """Map a cutoff value for ``start.offense`` to the bandits' [0, 1] reward."""
+        return value
+
     def _rollout_actions(self, state, stage, rng):
         offense, defense = self._actions(state, stage)
         if stage == "clock":
@@ -183,15 +226,18 @@ class MCTSCoach:
                                             yardline_100=min(99, max(1, round(state.yardline_100))),
                                             yards_to_go=max(1, round(state.yards_to_go))), actions, calls)
                     if key not in tree:
-                        tree[key] = (_Bandit(actions, self.exploration), _Bandit(calls, self.exploration))
-                        rollout = True  # expand one node per trajectory
+                        tree[key] = (self.bandit(actions, self.exploration), self.bandit(calls, self.exploration))
+                        if self.rollouts:
+                            rollout = True  # expand one node per trajectory
+                        elif path:
+                            break  # the heuristic scores the new node; the root always gets a draw
                     row, col = tree[key]
                     i, pi = row.draw(rng)
                     j, pj = col.draw(rng)
                     path.append((row, col, i, j, pi, pj, state.offense == start.offense))
                     o, d = row.actions[i], col.actions[j]
                 state, current = self._advance(state, current, o, d, rng)
-            value = self._value(context, state, start.offense)
+            value = self._reward(self._value(context, state, start.offense), start)
             total += value
             for row, col, i, j, pi, pj, same in path:
                 own = value if same else 1 - value
@@ -227,3 +273,42 @@ class MCTSCoach:
 
     def kickoff_choice(self, context, state, rng) -> str:
         return self._choice(context, state, "play", "offense", rng)
+
+
+class EPAMCTSCoach(MCTSCoach):
+    """MCTS with expected points as the heuristic at the bottom of the tree.
+
+    No random rollouts: each trajectory descends the tree, expands one node and
+    scores it with the root offense's ``margin + EP`` (``epa.EPALeaf``), with
+    pending tries and kicks integrated by ``epa.EPAContinuation``. Each side
+    selects with UCB on its mean reward (``_UCB``), since Exp3 learned little
+    from point-sized gaps within a tournament's budget. Ends of the
+    half are worth their points (Q4 margin; Q2 margin plus the second-half
+    kickoff's EP), so the search maximizes expected net points, like the
+    ``epa`` coaches, rather than win probability. Use it with a planner whose
+    leaf is ``EPALeaf``.
+
+    Planning values are ``0.5 + points / epa.SCALE``. Rewards are the points
+    gained since the root, ``0.5 + gain / (2 * reward_points)`` clipped to
+    [0, 1], so Exp3 sees a usable range; the map is symmetric, so the
+    defense's ``1 - reward`` remains its exact complement.
+    """
+
+    name = "mcts-epa"
+    continuation_class = EPAContinuation
+    rollouts = False
+    bandit = _UCB
+    default_exploration = 0.05  # about a third of a 14-point reward's typical spread
+
+    def __init__(self, planner: Planner, kernel, *, reward_points: float = 14.0, **kwargs):
+        if reward_points <= 0:
+            raise ValueError("reward_points must be positive")
+        super().__init__(planner, kernel, **kwargs)
+        self.reward_points = reward_points
+
+    def _end(self, quarter: int, margin: int, receives: bool) -> float:
+        return self._continuation(quarter, receives).end(margin)  # EPAContinuation: points, Q4 included
+
+    def _reward(self, value: float, start: GameState) -> float:
+        gain = (value - 0.5) * SCALE - (start.offense_score - start.defense_score)
+        return float(np.clip(0.5 + gain / (2 * self.reward_points), 0.0, 1.0))

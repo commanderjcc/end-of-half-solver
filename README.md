@@ -29,6 +29,7 @@ The game runs on the transition simulator from [football-mdp](https://github.com
 | `src/end_of_half/laws.py` | Planning laws integrated from the kernel, clock and special-teams models |
 | `src/end_of_half/possession.py` | Backward induction over one possession (the pseudo-full game) |
 | `src/end_of_half/value.py` | Win-probability leaf that scores possession ends |
+| `src/end_of_half/epa.py` | Expected-points model and the EPA-maximizing coaches |
 | `src/end_of_half/coaches.py` | Empirical, one-snap (Lindsey) and possession-solver coaches, and the table cache |
 | `src/end_of_half/mcts.py` | Experimental budgeted Monte Carlo tree-search coach in the full simulator |
 | `src/end_of_half/play.py` | Plays a half in the simulator |

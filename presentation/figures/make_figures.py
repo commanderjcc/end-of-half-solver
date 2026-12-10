@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = Path(__file__).resolve().parent
 # Poster palette (football-mdp poster): ink, grey, blue = short pass, orange = key result.
 INK, MUTED, RULE, ACCENT, BLUE = "#1B1F24", "#8A8F96", "#DCDDDC", "#D55E00", "#0072B2"
+# Darker shades for small text on white (at least 4.5:1).
+MUTED_TXT, ACCENT_TXT = "#5F6265", "#BB5300"
 
 # Use the deck's Source Sans Pro if Tectonic's bundle has it; otherwise matplotlib's default sans.
 ssp = sorted(Path.home().glob(".cache/tectonic/bundles/data/*/SourceSansPro-Regular.otf"))
@@ -32,7 +34,7 @@ if ssp:
     plt.rcParams["font.family"] = "Source Sans Pro"
 plt.rcParams.update({
     "font.size": 14, "savefig.transparent": False, "figure.facecolor": "white", "axes.spines.top": False, "axes.spines.right": False,
-    "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED, "ytick.color": MUTED,
+    "axes.edgecolor": MUTED, "axes.labelcolor": INK, "xtick.color": MUTED_TXT, "ytick.color": MUTED_TXT,
     "text.color": INK, "pdf.fonttype": 42,
 })
 
@@ -50,8 +52,8 @@ def drill() -> None:
     ax.plot(t[: switch + 1], value[: switch + 1], color=BLUE, lw=3.2, solid_capstyle="round")
     ax.plot(t[switch:], value[switch:], color=ACCENT, lw=3.2, solid_capstyle="round")
     ax.text(97, value[4] - 3.2, "short pass", color=BLUE, ha="center", va="top", fontsize=14, weight="semibold")
-    ax.text(45, value[15] - 3.2, "deep pass", color=ACCENT, ha="center", va="top", fontsize=14, weight="semibold")
-    ax.text(118, 100 * no_prevent["value"][0] + 1.2, "without Prevent (32.9%)", color=MUTED,
+    ax.text(45, value[15] - 3.2, "deep pass", color=ACCENT_TXT, ha="center", va="top", fontsize=14, weight="semibold")
+    ax.text(118, 100 * no_prevent["value"][0] + 1.2, "without Prevent (32.9%)", color=MUTED_TXT,
             ha="left", va="bottom", fontsize=13)
     ax.set(xlim=(122, 0), ylim=(0, 38), xlabel="seconds left at the snap",
            ylabel="offense win probability (%)")
@@ -74,17 +76,17 @@ def prevent_usage() -> None:
         ax.bar([i + 0.19 for i in x], nfl, width=0.36, color=MUTED)
         for i in x:
             ax.text(i - 0.19, model[i] + 1.5, f"{model[i]:.0f}", ha="center", va="bottom", fontsize=12,
-                    color=ACCENT)
+                    color=ACCENT_TXT)
             ax.text(i + 0.19, nfl[i] + 1.5, f"{nfl[i]:.0f}", ha="center", va="bottom", fontsize=12,
-                    color=MUTED)
+                    color=MUTED_TXT)
         ax.set_xticks(list(x), ["2:00", "1:30", "1:00", "0:30"], fontsize=12)
         ax.set_title(q, loc="left", fontsize=14, weight="semibold")
         ax.set_ylim(0, 100)
         ax.set_yticks([0, 50, 100])
         ax.tick_params(axis="x", length=0)
     axes[0].set_ylabel("Prevent share of snaps (%)")
-    axes[0].text(-0.4, 92, "half", color=ACCENT, fontsize=12, weight="semibold")
-    axes[0].text(-0.4, 82, "NFL labels", color=MUTED, fontsize=12, weight="semibold")
+    axes[0].text(-0.4, 92, "half", color=ACCENT_TXT, fontsize=12, weight="semibold")
+    axes[0].text(-0.4, 82, "NFL labels", color=MUTED_TXT, fontsize=12, weight="semibold")
     fig.supxlabel("30-second window starting at", fontsize=12, color=INK)
     fig.savefig(OUT / "prevent_usage.pdf")
     plt.close(fig)

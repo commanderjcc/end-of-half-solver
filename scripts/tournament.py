@@ -36,7 +36,15 @@ from football_transition.transition import Models
 from football_transition.transition.clock import EmpiricalClockPolicy
 from football_transition.transition.empirical_policy import EmpiricalPolicy
 
-from end_of_half.coaches import KINDS, PLANNING_SOURCES, EmpiricalCoach, Planner, SolverCoach
+from end_of_half.coaches import (
+    KINDS,
+    PLANNING_SOURCES,
+    EmpiricalCoach,
+    ExploitCoach,
+    Planner,
+    SolverCoach,
+    shrink_prevent,
+)
 from end_of_half.epa import DEFAULT_PATH as EP_PATH
 from end_of_half.epa import EPA_MARGIN_CAP, EPAGame, EPALeaf, ExpectedPoints
 from end_of_half.mcts import EPAMCTSCoach, MCTSCoach
@@ -51,7 +59,13 @@ MARGIN_LIMIT = {2: 14, 4: 16}
 # Tables each worker keeps in memory (~120 MB each at max_to_go 20). A game needs one per
 # solver kind and offense margin; with 2, workers rebuilt tables and games at most snaps.
 KEEP_TABLES = 8
-SOLVERS = set(KINDS) | {"epa", "epa-possession"}  # coaches that read pre-solved tables
+# Opt-in variants of the half solver: coach -> planners whose half tables it reads. Its defense and
+# kickoffs use the first, its offense and tries the last. Planners: "base" (the --no-prevent setting),
+# "no_prevent" (never plans for Prevent), "shrunk" (Prevent's laws shrunk toward the other calls).
+HALF_PLANNERS = {"half": ("base",), "half_exploit": ("base",), "half_no_prevent": ("no_prevent",),
+                 "half_shrunk": ("shrunk",), "half_robust": ("base", "no_prevent")}
+VARIANTS = {"half_no_prevent", "half_shrunk", "half_robust"}
+SOLVERS = set(KINDS) | {"epa", "epa-possession"} | HALF_PLANNERS.keys()  # coaches that read pre-solved tables
 COACHES = SOLVERS | {"empirical", "mcts", "mcts-epa"}
 _W: dict = {}
 
@@ -73,6 +87,11 @@ def scenarios(raw_root: Path, season: int) -> pd.DataFrame:
     return rows[cols].reset_index(drop=True)
 
 
+def seasons_arg(text: str) -> tuple[int, ...]:
+    first, _, last = text.partition("-")
+    return tuple(range(int(first), int(last or first) + 1))
+
+
 def start_state(row) -> GameState:
     return GameState(row.posteam, row.defteam, float(row.yardline_100), int(row.down),
                      float(min(row.ydstogo, row.yardline_100)), int(row.posteam_score), int(row.defteam_score),
@@ -85,12 +104,22 @@ def _init(args: dict) -> None:
     kernel = ScrimmageKernel.load(args["kernel_dir"])
     models = Models.load()
     leaf = WinProbability.load(args["leaf"])
-    calls = tuple(c for c in DEFENSE if not (args["no_prevent"] and c == "prevent"))
-    planner = Planner(kernel.params, models, leaf, horizon=120, cache_dir=args["cache_dir"], leaf_path=args["leaf"],
-                      defense_calls=calls, keep=KEEP_TABLES, max_to_go=args["max_to_go"])
-    policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], tuple(range(2021, args["season"])))
+    no_prevent = tuple(c for c in DEFENSE if c != "prevent")
+    calls = no_prevent if args["no_prevent"] else DEFENSE
+    setup = {"base": (kernel.params, calls), "no_prevent": (kernel.params, no_prevent),
+             "shrunk": (shrink_prevent(kernel.params, args["prevent_shrink"]), DEFENSE)}
+    planners = {name: Planner(params, models, leaf, horizon=120, cache_dir=args["cache_dir"], leaf_path=args["leaf"],
+                              defense_calls=c, keep=KEEP_TABLES, max_to_go=args["max_to_go"])
+                for name, (params, c) in setup.items()}
+    planner = planners["base"]
+    policy = EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], args["empirical_seasons"])
+    exploited = policy if args["exploit_seasons"] == args["empirical_seasons"] else \
+        EmpiricalPolicy.from_files(args["dataset"], args["raw_root"], args["exploit_seasons"])
     coaches = {"empirical": EmpiricalCoach(policy, EmpiricalClockPolicy(models.clock)),
                **{kind: SolverCoach(planner, kind) for kind in KINDS},
+               **{name: SolverCoach(planners[HALF_PLANNERS[name][0]], "half", name, planners[HALF_PLANNERS[name][-1]])
+                  for name in VARIANTS},
+               "half_exploit": ExploitCoach(planner, exploited),
                "mcts": MCTSCoach(planner, kernel, simulations=args["mcts_simulations"],
                                  max_depth=args["mcts_depth"])}
     if args["epa"]:
@@ -102,11 +131,14 @@ def _init(args: dict) -> None:
         coaches["epa-possession"] = SolverCoach(epa_planner, "possession", "epa-possession")
         coaches["mcts-epa"] = EPAMCTSCoach(epa_planner, kernel, simulations=args["mcts_simulations"],
                                            max_depth=args["mcts_depth"])
-    _W.update(kernel=kernel, models=models, planner=planner, coaches=coaches)
+    _W.update(kernel=kernel, models=models, planner=planner, planners=planners, coaches=coaches)
 
 
 def _solve(key: tuple) -> tuple:
     started = time.time()
+    if key[0] in _W["planners"]:  # a quarter of half tables
+        _W["planners"][key[0]].tables("half", *key[1:])
+        return key, time.time() - started
     coach = _W["coaches"][key[0]]
     coach.planner.tables(coach.kind, *key[1:])
     return key, time.time() - started
@@ -115,10 +147,11 @@ def _solve(key: tuple) -> tuple:
 def planning_keys(caps: dict[str, dict[int, int]]) -> list[tuple]:
     """Every (coach, quarter, margin, receives) key to pre-solve, clamped to the coach's cap.
 
-    One ``half`` key per quarter solves all of that quarter's margins together; those go first.
+    One key per half planner and quarter solves all of that quarter's margins together; those go first.
     """
-    halves = [("half", q, 0, False) for q in (2, 4) if "half" in caps]
-    caps = {k: cap for k, cap in caps.items() if k in SOLVERS and k != "half"}
+    planners = sorted({p for k in caps if k in HALF_PLANNERS for p in HALF_PLANNERS[k]})
+    halves = [(p, q, 0, False) for p in planners for q in (2, 4)]
+    caps = {k: cap for k, cap in caps.items() if k in SOLVERS and k not in HALF_PLANNERS}
     keys = [(k, 4, m, False) for k, cap in sorted(caps.items()) for m in range(-cap[4], cap[4] + 1)]
     keys += [(k, 2, m, r) for k, cap in sorted(caps.items()) for m in range(-cap[2], cap[2] + 1)
              for r in (False, True)]
@@ -187,6 +220,13 @@ def main() -> None:
     parser.add_argument("--no-prevent", action="store_true", help="solver coaches never call or plan for Prevent")
     parser.add_argument("--mcts-simulations", type=int, default=512, help="trajectories per MCTS decision")
     parser.add_argument("--mcts-depth", type=int, default=80, help="simulator transitions per trajectory")
+    parser.add_argument("--prevent-shrink", type=float, default=0.5,
+                        help="weight half_shrunk moves Prevent's laws toward the other calls' mean (default 0.5)")
+    parser.add_argument("--empirical-seasons", type=seasons_arg,
+                        help="seasons the empirical coach is fit on, e.g. 2021-2023 (default 2021 to season - 1)")
+    parser.add_argument("--exploit-seasons", type=seasons_arg,
+                        help="seasons whose empirical call mix half_exploit best-responds to (default: the empirical "
+                             "coach's)")
     parser.add_argument("--output", type=Path, help="default reports/tournament, quick reports/tournament-quick")
     args = parser.parse_args()
     for name, value in (QUICK if args.quick else FULL).items():
@@ -197,6 +237,12 @@ def main() -> None:
     names = {name for pair in args.pairs.split(",") for name in pair.split("|")}
     if names - COACHES:
         parser.error("unknown coach in --pairs")
+    args.empirical_seasons = args.empirical_seasons or tuple(range(2021, args.season))
+    args.exploit_seasons = args.exploit_seasons or args.empirical_seasons
+    if not 0.0 <= args.prevent_shrink <= 1.0:
+        parser.error("--prevent-shrink must lie in [0, 1]")
+    if args.no_prevent and names & VARIANTS:
+        parser.error("--no-prevent changes what the half_* variants mean; run them without it")
 
     pool = scenarios(args.raw_root, args.season)
     rng = np.random.default_rng(args.seed)
@@ -219,7 +265,8 @@ def main() -> None:
     if epa and not args.ep.exists():
         parser.error(f"{args.ep} is missing; fit it with scripts/fit_expected_points.py")
     init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "ep", "cache_dir", "dataset", "raw_root", "season",
-                                          "no_prevent", "max_to_go", "mcts_simulations", "mcts_depth")} | {"epa": epa}
+                                          "no_prevent", "max_to_go", "mcts_simulations", "mcts_depth", "prevent_shrink",
+                                          "empirical_seasons", "exploit_seasons")} | {"epa": epa}
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []
@@ -243,6 +290,8 @@ def main() -> None:
                "max_to_go": args.max_to_go, "seconds": round(time.time() - started),
                "solver_defense_calls": "no Prevent" if args.no_prevent else "all four",
                "mcts_simulations": args.mcts_simulations, "mcts_depth": args.mcts_depth,
+               "prevent_shrink": args.prevent_shrink, "empirical_seasons": list(args.empirical_seasons),
+               "exploit_seasons": list(args.exploit_seasons),
                "seed": args.seed, "scenario_pool": {int(q): int(n) for q, n in pool.qtr.value_counts().items()},
                "status": frame.status.value_counts().to_dict(), "results": summarize(frame)}
     (args.output / "summary.json").write_text(json.dumps(summary, indent=1) + "\n")

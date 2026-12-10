@@ -206,6 +206,40 @@ The leaf is as good as nflverse's model and slightly better in the final two min
 - Posterior uncertainty in the decisions. commanderjcc/football-mdp#108 does this for one-play games; repeating it per possession means solving the tables at many kernel draws.
 - Overtime. A Q4 tie scores ½.
 
+## Trying to beat the half solver
+
+`half` (PR #13) solves every margin's possession together and plays the opponent's possession out. Three cheap ideas were tested against it on ORC (24-CPU node, 16 workers). All are opt-in coach names in `scripts/tournament.py`; `half` stays the default. Scores are X's score as in the tournament above, with both seats and 95% bootstrap intervals over scenarios. "All scenarios" is the whole 2024 pool (240 Q2, 193 Q4). An interval that covers 0.500 against `half` is a tie. The runs used this branch on top of c61d96e. The later merge of #17 only adds an opt-in `kick_at_zero` flag to `possession.py`, off for these coaches, so the `half` tables are unchanged.
+
+**1. Prevent variants.** The kernel's Prevent cells rest on about 0.8% of snaps, and a no-Prevent possession solver did better in Q4. Variants:
+- `half_no_prevent`: neither side plans for or calls Prevent.
+- `half_shrunk`: Prevent's mechanism, gain and sack laws are moved halfway to the mean of the other three calls (`--prevent-shrink 0.5`).
+- `half_robust`: its offense plans as if the defense had no Prevent, but its defense keeps the full tables.
+
+| X vs `half` | Run | Q2 | Q4 |
+| --- | --- | --- | --- |
+| `half_no_prevent` | quick: 40 × 2, yards to go ≤ 10 | 0.487 [0.466, 0.507] | 0.522 [0.487, 0.559] |
+| | all scenarios × 6, yards to go ≤ 10 | 0.499 [0.495, 0.503] | 0.502 [0.494, 0.510] |
+| | 100 × 4, yards to go ≤ 20 | 0.502 [0.496, 0.509] | 0.494 [0.478, 0.508] |
+| `half_shrunk` | quick | 0.509 [0.499, 0.520] | 0.491 [0.463, 0.519] |
+| | all scenarios × 6, ≤ 10 | 0.500 [0.497, 0.504] | **0.488 [0.480, 0.495]** |
+| | 100 × 4, ≤ 20 | 0.503 [0.495, 0.510] | 0.495 [0.479, 0.511] |
+| `half_robust` | quick | 0.485 [0.467, 0.504] | 0.494 [0.469, 0.516] |
+
+Every interval covers 0.500 except shrunk Q4 in one run, which is a loss. Against `empirical` the variants score the same as `half` within noise (`summary.json` in each directory). **Verdict: tie.** The no-Prevent possession solver's 0.595 came from a different scenario draw. Removing Prevent does not change how well `half` plays.
+
+**2. Exploiting real coaches (`half_exploit`).** Every solver coach plays the equilibrium, which guards against any opponent. `half_exploit` keeps `half`'s solved values. At each snap, instead of the equilibrium mix, it plays the call that best answers `EmpiricalPolicy`'s observed mix for that down and distance (offense: the best row against the empirical defense mix; defense: the best column against the empirical offense mix). Clock, tries and kickoffs are `half`'s. The table gives the paired gain over `half`, both against `empirical`, from the same run (`scripts/paired_gain.py`, bootstrap over scenarios):
+
+| Run | Gain over `half`, Q2 | Gain over `half`, Q4 | `half_exploit` vs `half`, Q2 / Q4 |
+| --- | --- | --- | --- |
+| all scenarios × 6, ≤ 10, opponent model = exploited model | +0.007 [+0.001, +0.013] | +0.015 [+0.001, +0.029] | 0.500 / 0.497 (tie) |
+| same, opponent fit on 2024, exploit fit on 2021–23 | +0.007 [+0.001, +0.013] | +0.009 [−0.005, +0.023] | — |
+| all scenarios × 4, ≤ 20, new seed | +0.003 [−0.004, +0.010] | +0.011 [−0.009, +0.030] | 0.496 [0.492, 0.501] / 0.502 [0.492, 0.512] |
+| all scenarios × 12, ≤ 20, new seed | TBD12Q2 | TBD12Q4 | — |
+
+TBD12VERDICT
+
+**3. Not tried.** Planning with penalties folded into the laws needs penalty yardage, down and clock laws for each call. It did not fit the time box. The other known approximations (yards-to-go cap, margin cap, Q2 halftime leaf) had no cheap test with a clear expected gain.
+
 ## Reproduce
 
 ```sh
@@ -220,8 +254,22 @@ OMP_NUM_THREADS=1 uv run python scripts/tournament.py --pairs "epa|empirical,epa
     --scenarios 100 --reps 4 --workers 24 --output reports/tournament-epa         # 38 min on 24 ORC CPUs
 sbatch scripts/tournament.sbatch --quick --pairs "mcts-epa|empirical,mcts-epa|possession,mcts-epa|epa-possession" \
     --mcts-simulations 512 --mcts-depth 80 --output reports/tournament-mcts-epa-quick  # 1 h on 24 ORC CPUs
+# Trying to beat half (ORC: sbatch with 24 CPUs, 180 GB, --workers 16; about 1 h cold, minutes warm)
+V='half|empirical,half_no_prevent|half,half_no_prevent|empirical,half_shrunk|half,half_shrunk|empirical'
+python scripts/tournament.py --quick --output reports/tournament-variants-quick --pairs "$V,half_robust|half,half_robust|empirical"
+python scripts/tournament.py --max-to-go 10 --scenarios 250 --reps 6 --seed 7 --output reports/tournament-variants-allscen --pairs "$V"
+python scripts/tournament.py --scenarios 100 --reps 4 --output reports/tournament-variants --pairs "$V"
+python scripts/tournament.py --max-to-go 10 --scenarios 250 --reps 6 --seed 7 --output reports/tournament-exploit-allscen \
+    --pairs 'half|empirical,half_exploit|empirical,half_exploit|half'
+python scripts/tournament.py --max-to-go 10 --scenarios 250 --reps 6 --seed 7 --empirical-seasons 2024 \
+    --exploit-seasons 2021-2023 --output reports/tournament-exploit-oos --pairs 'half|empirical,half_exploit|empirical'
+python scripts/tournament.py --scenarios 250 --reps 4 --seed 11 --output reports/tournament-exploit \
+    --pairs 'half|empirical,half_exploit|empirical,half_exploit|half'
+python scripts/tournament.py --scenarios 250 --reps 12 --seed 13 --output reports/tournament-exploit-12reps \
+    --pairs 'half|empirical,half_exploit|empirical'
+uv run python scripts/paired_gain.py 'half_exploit|empirical' 'half|empirical' reports/tournament-exploit/games.jsonl.gz
 ```
 
 Solved tables are cached as half-precision snap values under `data/game/tables/<fingerprint>/` (about 30 MB each; Git-ignored). The fingerprint covers the kernel parameters, the leaf, the planning code and the models' context. On this VM, scikit-learn's histogram trees must run with one OpenMP thread (`value.py` pins it), or they run about 100 times slower.
 
-Files: `tournament/`, `tournament-no-prevent/`, `tournament-epa/` and `tournament-mcts-epa-quick/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), `strategy_maps.json` and figures, `win_probability.json`.
+Files: `tournament/`, `tournament-no-prevent/`, `tournament-epa/` and `tournament-mcts-epa-quick/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), the `tournament-variants*/` and `tournament-exploit*/` runs (games gzipped, `paired_gain.json` where computed), `strategy_maps.json` and figures, `win_probability.json`.

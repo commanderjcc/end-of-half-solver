@@ -16,6 +16,7 @@
 \definecolor{blue}{HTML}{0072B2}
 \definecolor{kerntxt}{HTML}{BB5300}
 \definecolor{goodsoft}{HTML}{EEF3EA}
+\definecolor{charttrack}{HTML}{DCDDDC}
 \definecolor{slidenumber}{HTML}{91AE90}
 \definecolor{subtitle}{HTML}{D3E3D2}
 \definecolor{byline}{HTML}{B9D1B7}
@@ -132,17 +133,17 @@
     \DeckText{2.2}{4.28}{8.93}{0.4}{15}{byline}{c}{top}{Josh Christensen \quad December 11, 2026}
   \end{deckcanvas}
   \note{
-    Two coaches call plays at once. A learned simulator rolls the dice. In simulation, solving
-    the whole half beats a fitted NFL policy by 4 to 8 points of win probability: half vs
-    empirical scores Q2 0.543 [0.540, 0.546] and Q4 0.580 [0.570, 0.591].
+    Two coaches call plays at the same time, and a simulator trained on NFL data plays out what
+    happens next. What would each coach call if they could plan all the way to the end of the half?
 
     The end of a half as a game between two head coaches. Each one is trying to win, and chance
     is a play-by-play simulator I learned from NFL data. The question: what does solved coaching
     look like, and how much does it gain over what NFL coaches actually do?
 
     Headline: half, the coach no tested coach clearly beats head to head, against a fitted NFL
-    policy on simulated 2024 situations. Q2 is scored by modeled win probability at halftime. Q4
-    is scored 1 for a win, a half for a regulation tie. So 0.543 means about 4 points of win
+    policy on simulated 2024 situations. Half vs empirical scores Q2 0.543 [0.540, 0.546] and Q4
+    0.580 [0.570, 0.591]. Q2 is scored by modeled win probability at halftime. Q4 is scored 1
+    for a win, a half for a regulation tie. So 0.543 means about 4 points of win
     probability, 0.580 about 8. These are from the large run: all 433 eligible 2024 starts, 240
     in Q2 and 193 in Q4, 24 reps, both seats, one seed. Coaches the large run did not include,
     MCTS, EPA one-snap and the Prevent-shrinking variants, keep their final tournament numbers:
@@ -216,9 +217,9 @@
   \end{deckcanvas}
   \note{
     The state is everything a coach looks at: the clock second, the margin, yard line, down and
-    distance, both teams' timeouts, and which half. Payoff in Q4 is a win, a tie worth a half,
-    or a loss. In Q2 it's the win probability at the second-half kickoff. We start at the first
-    snap with two minutes or less left.
+    distance, both teams' timeouts, and which half. In the fourth quarter we score a win, a tie
+    worth half a win, or a loss, while in the second quarter we use win probability at the
+    second-half kickoff. We start at the first snap with two minutes or less left.
 
     Kneel, spike, field goal and punt are calls the defense can't change. At a dead ball with
     the clock running, the offense decides on a timeout first, then the defense, then tempo.
@@ -232,9 +233,8 @@
     \DeckText{0.75}{5.05}{11.8}{0.5}{20}{ink}{c}{top}{\textcolor{blue}{\textbf{Blue}}: rules and simple fitted models.   \textcolor{kerntxt}{\textbf{Orange}}: the hard part.}
   \end{deckcanvas}
   \note{
-    This is football-mdp. The kernel is the yardage given two unobserved calls. It sees only the
-    calls and field position. Down, distance, score and clock enter through the coaches'
-    choices.
+    This is football-mdp. The kernel models yardage using only the two unobserved calls and field
+    position. Down, distance, score and clock enter through the coaches' choices.
 
     Side models: field goals (logistic in distance), punts (a historical donor law, 8,261
     punts), kickoffs including the 2025 dynamic rules and onside, Beta-Binomial tries, staged
@@ -604,16 +604,31 @@
 \begin{frame}[plain]{How \coach{half} and WP Possession Differ}
   \begin{deckcanvas}
     \DeckTakeaway{1.1}{First Q4 offense calls seldom differ. In a separate Q4 sample, \coach{half} edged WP possession.}
-    \DeckCard{0.6}{2.2}{5.9}{2.9}
+    \DeckCard{0.6}{2.2}{5.9}{3.1}
     \DeckCardHeader{0.6}{2.2}{5.9}{Offense mix differs, 2024 draw}
-    \DeckFigure{0.75}{2.77}{5.6}{1.6}{pptx/graphics}{10}
-    \DeckText{0.75}{4.57}{5.6}{0.3}{13}{muted}{c}{top}{2024 scenarios, total variation \textgreater{} 0.1}
-    \DeckCard{6.8}{2.2}{5.9}{2.9}
-    \DeckCardHeader{6.8}{2.2}{5.9}{Either side differs at first snap}
-    \DeckText{6.95}{2.72}{5.6}{2.23}{17}{ink}{l}{top}{
-      \coach{half} vs WP possession: \textcolor{kerntxt}{\textbf{0.507}} [0.501, 0.512]\DeckGap{12}
-      \textcolor{muted}{{\DeckFont{13}Separate sample: 254 of 807 Q4 scenarios, 2022 to 2025 pools, 12 reps, both seats, 6,096 games}}
+    \foreach \quarter/\percent/\y/\labelx/\labelcolor in {Q2/46/3.0/1.71/white,Q4/13/3.65/2.3119/kerntxt}{
+      \DeckText{0.9}{\y}{0.63}{0.42}{16}{ink}{l}{middle}{\quarter}
+      \fill[charttrack] (1.62,\y) rectangle ++(4.63,0.42);
+      \fill[kerntxt] (1.62,\y) rectangle ++({4.63*\percent/100},0.42);
+      \DeckText{\labelx}{\y}{0.82}{0.42}{16}{\labelcolor}{l}{middle}{\textbf{\percent\%}}
     }
+    \DeckText{0.75}{4.52}{5.6}{0.3}{13}{muted}{c}{top}{2024 scenarios, total variation \textgreater{} 0.1}
+    \DeckCard{6.8}{2.2}{5.9}{3.1}
+    \DeckCardHeader{6.8}{2.2}{5.9}{Either side differs at first snap}
+    \DeckText{6.95}{2.83}{5.6}{0.45}{17}{ink}{c}{top}{\coach{half} vs WP possession: \textcolor{kerntxt}{\textbf{0.507}} [0.501, 0.512]}
+    % Inches per unit of score, measured from the even-score reference.
+    \pgfmathsetmacro{\reference}{7.78}
+    \pgfmathsetmacro{\lo}{\reference+(0.501-0.50)*340}
+    \pgfmathsetmacro{\estimate}{\reference+(0.507-0.50)*340}
+    \pgfmathsetmacro{\hi}{\reference+(0.512-0.50)*340}
+    \fill[muted] ({\reference-0.0125},3.43) rectangle ++(0.025,0.55);
+    \fill[kerntxt] (\lo,3.69) rectangle (\hi,3.725);
+    \foreach \endpoint in {\lo,\hi}{
+      \fill[kerntxt] ({\endpoint-0.0175},3.63) rectangle ++(0.035,0.155);
+    }
+    \fill[kerntxt] (\estimate,3.7075) circle[radius=0.07];
+    \DeckText{7.43}{4.0}{0.7}{0.3}{13}{muted}{c}{top}{0.50}
+    \DeckText{6.95}{4.52}{5.6}{0.55}{13}{muted}{c}{top}{Separate sample: 254 of 807 Q4 scenarios, 2022 to 2025 pools, 12 reps, both seats, 6,096 games}
   \end{deckcanvas}
   \note{
     The two coaches seldom differ on their first offensive call in Q4. In the large run, half
@@ -695,7 +710,7 @@
   \begin{deckcanvas}
     \DeckTakeaway{1.1}{Q4, 1st and 10 at own 25, offense 2, defense 3 timeouts. \coach{half}'s first call:}
     \DeckCard{0.6}{1.85}{12.1}{4.5}
-    \DeckFigure{0.75}{2.1}{11.8}{3.4}{pptx/graphics}{11}
+    \DeckFigure{0.75}{2.1}{11.8}{3.4}{pptx/graphics}{10}
     \DeckText{0.75}{5.65}{11.8}{0.45}{17}{ink}{c}{top}{Every call is pure. Down 3 from 2:00, the drill is worth \textbf{31.1\%} to the offense.}
   \end{deckcanvas}
   \note{
@@ -713,7 +728,7 @@
   \begin{deckcanvas}
     \DeckTakeaway{1.1}{Above NFL usage in every kernel draw, but the share itself is poorly pinned down.}
     \DeckCard{0.6}{1.8}{12.1}{3.05}
-    \DeckFigure{0.75}{1.95}{11.8}{2.75}{pptx/graphics}{12}
+    \DeckFigure{0.75}{1.95}{11.8}{2.75}{pptx/graphics}{11}
     \DeckCard{0.6}{5.05}{5.9}{1.75}
     \DeckCardHeader{0.6}{5.05}{5.9}{Mean value to the defense, WP points}
     \DeckText{0.75}{5.57}{5.6}{1.08}{16}{ink}{l}{top}{
@@ -798,7 +813,7 @@
     \DeckTakeaway{1.1}{Real calls that give up WP against \coach{half} go worse by nflverse's WP model.}
     \DeckCard{0.6}{1.8}{7.4}{4.95}
     \DeckCardHeader{0.6}{1.8}{7.4}{nflverse WP change by regret, 20,521 real snaps}
-    \DeckFigure{0.75}{2.32}{7.1}{4.28}{pptx/graphics}{13}
+    \DeckFigure{0.75}{2.32}{7.1}{4.28}{pptx/graphics}{12}
     \DeckCard{8.3}{1.8}{4.4}{1.55}
     \DeckCardHeader{8.3}{1.8}{4.4}{Per WP point of regret}
     \DeckText{8.45}{2.32}{4.1}{0.88}{16}{ink}{l}{top}{

@@ -31,8 +31,9 @@
 
 % \srow{y}{label}{q2}{q2lo}{q2hi}{q4}{q4lo}{q4hi}{colour}. A CI below 0.36 ends in an arrow at the axis.
 \newcommand{\stripx}[1]{(#1-0.36)*14}
+\newcommand{\qfouroffset}{4.85}
 \newcommand{\stripaxes}[1]{% #1 = lowest y
-  \foreach \off/\q in {0/Q2, 4.85/Q4}{
+  \foreach \off/\q in {0/Q2, \qfouroffset/Q4}{
     \draw[rule] (\off,0.45) -- (\off+3.64,0.45);
     \draw[ink,thick] ({\off+\stripx{0.5}},0.6) -- ({\off+\stripx{0.5}},#1-0.35);
     \foreach \v in {0.40,0.45,0.55,0.60}{
@@ -57,7 +58,7 @@
 \newcommand{\srow}[9]{%
   \def\scol{#9}%
   \node[anchor=east,font=\small,text=#9!88!black] at (-0.25,#1) {#2};
-  \sbar{0}{#1}{#3}{#4}{#5}\sbar{4.85}{#1}{#6}{#7}{#8}}
+  \sbar{0}{#1}{#3}{#4}{#5}\sbar{\qfouroffset}{#1}{#6}{#7}{#8}}
 % Head-to-head marks vs half, right of a strip: \hres{y}{Q2 result}{Q4 result}, result in tie/loss/self.
 \def\hctie{ink}\def\hcloss{grey}\def\hcsmall{grey}
 \newcommand{\hres}[3]{%
@@ -166,6 +167,7 @@
 \end{tikzpicture}
 % 7 strip: MCTS
 \begin{tikzpicture}[x=0.86cm,y=1cm]
+  \renewcommand{\qfouroffset}{5.45}% Leave room for the clipped Q4 interval arrow.
   \stripaxes{-1.5}
   \srow{0}{MCTS, rollouts vs empirical}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}
   \srow{-0.5}{MCTS, rollouts vs \coach{half}}{0.420}{0.403}{0.437}{0.388}{0.344}{0.433}{muted}
@@ -200,14 +202,7 @@
     \hres{0}{tie}{tie}\hres{-0.5}{loss}{tie}\hres{-1.0}{tie}{tie}
   \end{scope}
 \end{tikzpicture}
-% 10 offense mix bars
-\begin{tikzpicture}[x=1cm,y=1cm,font=\small]
-  \fill[rule] (0,0) rectangle (5,0.5); \fill[kerntxt] (0,0) rectangle (0.65,0.5);
-  \node[anchor=east] at (-0.1,0.25) {Q4}; \node[anchor=west,kerntxt] at (0.7,0.25) {\textbf{13\%}};
-  \fill[rule] (0,-0.8) rectangle (5,-0.3); \fill[kerntxt] (0,-0.8) rectangle (2.3,-0.3);
-  \node[anchor=east] at (-0.1,-0.55) {Q2}; \node[anchor=west,white] at (0.05,-0.55) {\textbf{46\%}};
-\end{tikzpicture}
-% 11 drill
+% 10 drill
 \begin{tikzpicture}[x=1cm,y=1cm,font=\normalsize,
     c/.style={minimum width=1.3cm,minimum height=0.8cm,rounded corners=1pt}]
   \foreach \t [count=\i from 0] in {2:00,1:30,1:00,0:45,0:30,0:20,0:10,0:05}
@@ -222,33 +217,33 @@
   \foreach \i in {0,...,5}{\node[c,fill=goodsoft,draw=good,text=ink] at (\i*1.4,-2.0) {run};}
   \foreach \i in {6,7}{\node[c,fill=muted,text=white] at (\i*1.4,-2.0) {kneel};}
 \end{tikzpicture}
-% 12 Prevent share across 16 posterior kernels. reports/kernel-uncertainty/summary.json prevent.Q2/Q4
-\begin{tikzpicture}[x=0.105cm,y=1cm,font=\small]
+% 11 Prevent share across 16 posterior kernels. reports/kernel-uncertainty/summary.json prevent.Q2/Q4
+\begin{tikzpicture}[x=0.155cm,y=1cm,font=\small]
   \foreach \v in {0,25,50,75,100}{
     \draw[rule] (\v,0.75) -- (\v,-1.6);
-    \node[muted,font=\scriptsize] at (\v,-1.8) {\v\%};}
-  \node[ink,font=\small\bfseries,anchor=south] at (50,1.0) {Prevent share of the defense's scrimmage calls, sampled 2025 states};
+    \node[muted,font=\small] at (\v,-1.8) {\v\%};}
+  \node[ink,font=\normalsize\bfseries,anchor=south] at (50,1.0) {Prevent share of the defense's scrimmage calls, sampled 2025 states};
   \foreach \y/\q/\lo/\hi/\fit/\nfl/\draws in {
       0/Q2/16.5/90.6/59.6/3.2/{18.0,60.1,45.7,39.7,72.8,32.8,41.4,17.2,90.6,18.4,71.8,20.2,16.5,65.7,47.5,64.8},
       -1.1/Q4/12.5/89.0/68.1/5.6/{21.9,63.8,58.0,46.0,81.2,36.9,32.8,15.5,89.0,12.5,68.6,22.5,17.3,69.7,59.2,67.5}}{
-    \node[ink,font=\small\bfseries,anchor=east] at (-4,\y) {\q};
+    \node[ink,font=\normalsize\bfseries,anchor=east] at (-4,\y) {\q};
     \fill[rule] (\lo,\y-0.17) rectangle (\hi,\y+0.17);
     \foreach \d in \draws {\fill[muted] (\d,\y) circle (2.1pt);}
-    \node[muted,font=\scriptsize,anchor=north] at (\lo,\y-0.18) {\lo\%};
-    \node[muted,font=\scriptsize,anchor=north] at (\hi,\y-0.18) {\hi\%};
+    \node[muted,font=\small,anchor=north] at (\lo,\y-0.18) {\lo\%};
+    \node[muted,font=\small,anchor=north] at (\hi,\y-0.18) {\hi\%};
     \draw[kernel,line width=1.6pt] (\fit,\y-0.3) -- (\fit,\y+0.3);
-    \node[kerntxt,font=\footnotesize\bfseries,anchor=south] at (\fit,\y+0.3) {fitted \fit\%};
+    \node[kerntxt,font=\small\bfseries,anchor=south] at (\fit,\y+0.3) {fitted \fit\%};
     \fill[blue] (\nfl,\y) circle (3pt);
   }
-  \fill[blue] (8,-2.35) circle (3pt); \node[blue,font=\footnotesize\bfseries,anchor=west] at (9.5,-2.35) {NFL labels, 3 to 6\%};
-  \fill[rule] (40,-2.5) rectangle (48,-2.2); \node[muted,font=\footnotesize,anchor=west] at (49.5,-2.35) {range};
-  \fill[muted] (64,-2.35) circle (2.1pt); \node[muted,font=\footnotesize,anchor=west] at (65.5,-2.35) {one of 16 posterior kernels};
+  \fill[blue] (8,-2.35) circle (3pt); \node[blue,font=\small\bfseries,anchor=west] at (9.5,-2.35) {NFL labels, 3 to 6\%};
+  \fill[rule] (40,-2.5) rectangle (48,-2.2); \node[muted,font=\small,anchor=west] at (49.5,-2.35) {range};
+  \fill[muted] (64,-2.35) circle (2.1pt); \node[muted,font=\small,anchor=west] at (65.5,-2.35) {one of 16 posterior kernels};
 \end{tikzpicture}
-% 13 real-game validation: bin effects. reports/real-game-validation/summary.json figure_bins
-\begin{tikzpicture}[x=1.6cm,y=0.95cm,font=\small]
+% 12 real-game validation: bin effects. reports/real-game-validation/summary.json figure_bins
+\begin{tikzpicture}[x=1.75cm,y=0.95cm,font=\small]
   \foreach \v in {0,-1,-2,-3,-4,-5,-6}{
     \draw[rule] (-0.5,\v) -- (6.5,\v);
-    \node[muted,font=\scriptsize,anchor=east] at (-0.55,\v) {\v};}
+    \node[muted,font=\small,anchor=east] at (-0.55,\v) {\v};}
   \draw[ink,thick] (-0.5,0) -- (6.5,0);
   \foreach \x/\l/\e/\lo/\hi in {0/0/0/0/0, 1/0 to 0.25/-0.252/-0.427/-0.077, 2/0.25 to 0.5/-0.650/-0.958/-0.342,
       3/0.5 to 1/-0.682/-1.092/-0.272, 4/1 to 2/-0.855/-1.459/-0.250, 5/2 to 4/-1.442/-2.323/-0.560, 6/4+/-4.237/-5.678/-2.796}{
@@ -256,9 +251,9 @@
     \draw[kernel,line width=1.3pt] (\x-0.08,\lo) -- (\x+0.08,\lo);
     \draw[kernel,line width=1.3pt] (\x-0.08,\hi) -- (\x+0.08,\hi);
     \filldraw[fill=white,draw=kernel,line width=1.1pt] (\x,\e) circle (2.4pt);
-    \node[ink,font=\footnotesize] at (\x,0.55) {\l};}
-  \node[ink,font=\footnotesize\bfseries] at (3,1.05) {regret of the real call against \coach{half}, WP points};
-  \node[ink,font=\footnotesize\bfseries,rotate=90] at (-1.45,-3) {nflverse WP change, WP points};
-  \node[muted,font=\scriptsize,align=left,anchor=north west] at (-0.4,-5.3) {relative to zero-regret calls,\\state controls, 95\% CI by game};
+    \node[ink,font=\small] at (\x,0.55) {\l};}
+  \node[ink,font=\normalsize\bfseries] at (3,1.05) {regret of the real call against \coach{half}, WP points};
+  \node[ink,font=\normalsize\bfseries,rotate=90] at (-1.45,-3) {nflverse WP change, WP points};
+  \node[muted,font=\small,align=left,anchor=north west] at (-0.4,-5.3) {relative to zero-regret calls,\\state controls, 95\% CI by game};
 \end{tikzpicture}
 \end{document}

@@ -1,6 +1,7 @@
 #!/bin/sh
 # The talk deck is main.pptx (speaker notes included), built by pptx/build_pptx.py:
 #   ./build.sh pptx     -> presentation/main.pptx, then scans it for dashes, semicolons and Lindsey
+#   ./pptx/render_pptx.sh -> presentation/render-pptx/slide-NN.png via Microsoft PowerPoint on macOS
 # The Beamer version mirrors the talk deck and hides notes in the PDF:
 #   ./build.sh          -> presentation/main.pdf
 #   ./build.sh render   -> also presentation/render/page-NN.png

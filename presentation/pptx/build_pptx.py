@@ -19,7 +19,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pymupdf
-from matplotlib.patches import Ellipse, Polygon, Rectangle
+from matplotlib.patches import Polygon, Rectangle
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_SHAPE
@@ -123,7 +123,6 @@ def title_background(path: Path) -> None:
         ax.plot([x, x], [0, h], color=line, lw=3.2 if x in (10, 110) else 2.0)
     _yard_numbers(ax, 0, 120, h * 0.12, 30, num, 120 / W, arrows=False)
     _yard_numbers(ax, 0, 120, h * 0.88, 30, num, 120 / W, flip=True, arrows=False)
-    ax.add_patch(Ellipse((60, h / 2), 74, 30, facecolor="#1B4A1E", edgecolor="white", lw=4, zorder=5))
     fig.savefig(path, dpi=200)
     plt.close(fig)
 

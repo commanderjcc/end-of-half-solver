@@ -814,8 +814,8 @@ NOTES = {
         "planning."
     ),
     18: (
-        "The two coaches seldom differ on their first offensive call in Q4. In the large run, half has a small "
-        "edge in score with no difference in net points.\n\n"
+        "The two coaches seldom differ on their first offensive call in Q4. Where either side's calls do differ, half "
+        "edges WP possession by a small margin.\n\n"
         "In the tournament scenarios their predicted values differ by 1.3 points on average. The left card is offense"
         " only, on the tournament's 2024 scenarios. The right card is a different sample: for a targeted run I took "
         "2022 to 2025 pools and kept the Q4 scenarios where either side's mix differs, offense or defense. Self-play "

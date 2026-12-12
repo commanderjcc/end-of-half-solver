@@ -31,8 +31,9 @@
 
 % \srow{y}{label}{q2}{q2lo}{q2hi}{q4}{q4lo}{q4hi}{colour}. A CI below 0.36 ends in an arrow at the axis.
 \newcommand{\stripx}[1]{(#1-0.36)*14}
+\newcommand{\qfouroffset}{4.85}
 \newcommand{\stripaxes}[1]{% #1 = lowest y
-  \foreach \off/\q in {0/Q2, 4.85/Q4}{
+  \foreach \off/\q in {0/Q2, \qfouroffset/Q4}{
     \draw[rule] (\off,0.45) -- (\off+3.64,0.45);
     \draw[ink,thick] ({\off+\stripx{0.5}},0.6) -- ({\off+\stripx{0.5}},#1-0.35);
     \foreach \v in {0.40,0.45,0.55,0.60}{
@@ -57,7 +58,7 @@
 \newcommand{\srow}[9]{%
   \def\scol{#9}%
   \node[anchor=east,font=\small,text=#9!88!black] at (-0.25,#1) {#2};
-  \sbar{0}{#1}{#3}{#4}{#5}\sbar{4.85}{#1}{#6}{#7}{#8}}
+  \sbar{0}{#1}{#3}{#4}{#5}\sbar{\qfouroffset}{#1}{#6}{#7}{#8}}
 % Head-to-head marks vs half, right of a strip: \hres{y}{Q2 result}{Q4 result}, result in tie/loss/self.
 \def\hctie{ink}\def\hcloss{grey}\def\hcsmall{grey}
 \newcommand{\hres}[3]{%
@@ -166,6 +167,7 @@
 \end{tikzpicture}
 % 7 strip: MCTS
 \begin{tikzpicture}[x=0.86cm,y=1cm]
+  \renewcommand{\qfouroffset}{5.45}% Leave room for the clipped Q4 interval arrow.
   \stripaxes{-1.5}
   \srow{0}{MCTS, rollouts vs empirical}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}
   \srow{-0.5}{MCTS, rollouts vs \coach{half}}{0.420}{0.403}{0.437}{0.388}{0.344}{0.433}{muted}

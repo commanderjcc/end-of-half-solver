@@ -34,6 +34,7 @@ import dataclasses
 import hashlib
 import pickle
 from collections import OrderedDict
+from collections.abc import Mapping
 from importlib.resources import files
 from pathlib import Path
 from typing import ClassVar
@@ -154,29 +155,42 @@ class Planner:
                  defense_calls: tuple[str, ...] = DEFENSE, cache_dir: Path | None = None,
                  leaf_path: Path | None = None, keep: int = 4, margin_cap: dict[int, int] | None = None,
                  max_to_go: int = 20, game_class: type[PossessionGame] = PossessionGame,
-                 sources: tuple[str, ...] = PLANNING_SOURCES, disk_dtype: type = np.float16):
+                 sources: tuple[str, ...] = PLANNING_SOURCES, disk_dtype: type = np.float16,
+                 quarter_params: Mapping[int, KernelParameters] | None = None):
         self.params, self.models, self.leaf = params, models, leaf
+        self._quarter_params = dict(quarter_params or {})
         self.max_to_go = max_to_go
         self.horizon, self.calls, self.keep = horizon, tuple(defense_calls), keep
         self.margin_cap = self.MARGIN_CAP if margin_cap is None else margin_cap
         self.game_class, self.disk_dtype = game_class, disk_dtype
         self.cache_dir = None
+        self._quarter_cache_dirs: dict[int, Path] = {}
         if cache_dir is not None:
             self.cache_dir = Path(cache_dir) / fingerprint(params, models, leaf_path, horizon, self.calls, max_to_go,
                                                            sources)
             self.cache_dir.mkdir(parents=True, exist_ok=True)
+            for quarter, fitted in self._quarter_params.items():
+                quarter_dir = Path(cache_dir) / fingerprint(fitted, models, leaf_path, horizon, self.calls,
+                                                            max_to_go, sources)
+                quarter_dir.mkdir(parents=True, exist_ok=True)
+                self._quarter_cache_dirs[quarter] = quarter_dir
         self._laws: dict[int, PlanningLaws] = {}
         self._games: OrderedDict[tuple, PossessionGame] = OrderedDict()
         self._tables: OrderedDict[tuple, Tables] = OrderedDict()
         self._halves: dict[int, HalfGame] = {}
 
+    def _cache_for(self, quarter: int) -> Path | None:
+        return self._quarter_cache_dirs.get(quarter, self.cache_dir)
+
     def laws(self, quarter: int) -> PlanningLaws:
         if quarter not in self._laws:
-            path = self.cache_dir / f"laws_q{quarter}.pkl" if self.cache_dir else None
+            directory = self._cache_for(quarter)
+            path = directory / f"laws_q{quarter}.pkl" if directory else None
             if path is not None and path.exists():
                 self._laws[quarter] = pickle.loads(path.read_bytes())
             else:
-                self._laws[quarter] = PlanningLaws.build(self.params, self.models, quarter, self.horizon)
+                params = self._quarter_params.get(quarter, self.params)
+                self._laws[quarter] = PlanningLaws.build(params, self.models, quarter, self.horizon)
                 if path is not None:
                     _atomic_write(path, pickle.dumps(self._laws[quarter]))
         return self._laws[quarter]
@@ -202,8 +216,9 @@ class Planner:
             return self._halves[quarter]
         laws, cap = self.laws(quarter), self.margin_cap[quarter]
         keys = [(m, r) for m in range(-cap, cap + 1) for r in ((False, True) if quarter == 2 else (False,))]
-        paths = {k: self.cache_dir / f"half_q{quarter}_c{cap}_m{k[0]}_r{int(k[1])}.npy" for k in keys} \
-            if self.cache_dir else None
+        directory = self._cache_for(quarter)
+        paths = {k: directory / f"half_q{quarter}_c{cap}_m{k[0]}_r{int(k[1])}.npy" for k in keys} \
+            if directory else None
         if paths is None or not all(p.exists() for p in paths.values()):
             half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls)
             tables = half.solve()
@@ -240,7 +255,8 @@ class Planner:
         if key in self._tables:
             self._tables.move_to_end(key)
             return game, self._tables[key]
-        path = self.cache_dir / f"{kind}_q{key[1]}_m{key[2]}_r{int(key[3])}.npy" if self.cache_dir else None
+        directory = self._cache_for(quarter)
+        path = directory / f"{kind}_q{key[1]}_m{key[2]}_r{int(key[3])}.npy" if directory else None
         if path is not None and path.exists():
             tables = game.from_snap(np.load(path), solved=kind == "possession")
         else:

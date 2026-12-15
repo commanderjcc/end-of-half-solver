@@ -6,9 +6,11 @@ from the package.
 """
 
 import numpy as np
+import pandas as pd
 import pytest
+from football_transition.core.dataset import OFFENSE_WEIGHTS
 from football_transition.core.rules import GameState
-from football_transition.kernel.data import N_BANDS, N_BINS, N_TURNOVER_BINS, SACK_BINS
+from football_transition.kernel.data import N_BANDS, N_BINS, N_TURNOVER_BINS, SACK_BINS, gain_bin
 from football_transition.kernel.sampler import KernelParameters, ScrimmageKernel
 from football_transition.transition import Models
 from football_transition.transition.clock import LEVELS
@@ -18,6 +20,7 @@ from end_of_half.laws import N_TIME_GROUPS, split_mass, table_pmf
 from end_of_half.matrix import _lp, solve_game, solve_games
 from end_of_half.play import HalfContext, play_half
 from end_of_half.possession import ACTIONS, NT
+from end_of_half.quarter_clock import fit_clock
 
 HORIZON = 12
 
@@ -301,6 +304,28 @@ def test_half_cache_is_keyed_by_the_margin_cap(planner, tmp_path):
         p = Planner(planner.params, planner.models, leaf, horizon=2, margin_cap={2: cap, 4: cap}, cache_dir=tmp_path)
         assert set(p.half(4).snaps) == {(m, False) for m in range(-cap, cap + 1)}
     assert len(list(tmp_path.rglob("half_q4_*.npy"))) == 5 + 3
+
+
+def test_half_uses_separate_fitted_clock_tables(planner, tmp_path):
+    params = planner.params
+    snaps = pd.DataFrame({"mechanism": ["play"], "event": ["normal"], "gain_i": [8],
+                          "live_label_status": ["ok"], **dict(zip(OFFENSE_WEIGHTS, [[1], [0], [0], [0]]))})
+    q2 = fit_clock(params, snaps.assign(out_of_bounds=False, live_seconds=3.0))
+    q4 = fit_clock(params, snaps.assign(out_of_bounds=True, live_seconds=9.0))
+    gain = gain_bin(np.array([8]))[0]
+    assert q2.oob[0, gain] < params.oob[0, gain] < q4.oob[0, gain]
+    assert q2.time_mu[0, gain] < params.time_mu[0, gain] < q4.time_mu[0, gain]
+    np.testing.assert_allclose(q2.time_sigma[1:], params.time_sigma[1:])
+
+    settings = {"horizon": 2, "max_to_go": 1, "margin_cap": {2: 0, 4: 0}, "cache_dir": tmp_path}
+    baseline = Planner(params, planner.models, leaf, **settings)
+    tuned = Planner(params, planner.models, leaf, **settings, quarter_params={2: q2, 4: q4})
+    for quarter, fitted in ((2, q2), (4, q4)):
+        original = baseline.half(quarter)
+        alternative = tuned.half(quarter)
+        np.testing.assert_array_equal(alternative.laws.oob, fitted.oob)
+        assert alternative.snaps[0, False].filename != original.snaps[0, False].filename
+        np.testing.assert_array_equal(original.laws.oob, params.oob)
 
 
 def test_half_coach_finishes_the_half(planner, half):

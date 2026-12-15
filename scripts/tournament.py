@@ -49,6 +49,7 @@ from end_of_half.epa import DEFAULT_PATH as EP_PATH
 from end_of_half.epa import EPA_MARGIN_CAP, EPAGame, EPALeaf, ExpectedPoints
 from end_of_half.mcts import EPAMCTSCoach, MCTSCoach
 from end_of_half.play import HalfContext, play_half
+from end_of_half.quarter_clock import fit_quarter_clocks
 from end_of_half.rl import QModel, RLCoach
 from end_of_half.value import DEFAULT_PATH, WinProbability, receives_second_half
 
@@ -64,7 +65,8 @@ KEEP_TABLES = 8
 # kickoffs use the first, its offense and tries the last. Planners: "base" (the --no-prevent setting),
 # "no_prevent" (never plans for Prevent), "shrunk" (Prevent's laws shrunk toward the other calls).
 HALF_PLANNERS = {"half": ("base",), "half_exploit": ("base",), "rl": ("base",), "half_no_prevent": ("no_prevent",),
-                 "half_shrunk": ("shrunk",), "half_robust": ("base", "no_prevent")}
+                 "half_shrunk": ("shrunk",), "half_robust": ("base", "no_prevent"),
+                 "half_quarter_clock": ("quarter_clock",)}
 VARIANTS = {"half_no_prevent", "half_shrunk", "half_robust"}
 SOLVERS = set(KINDS) | {"epa", "epa-possession"} | HALF_PLANNERS.keys()  # coaches that read pre-solved tables
 COACHES = SOLVERS | {"empirical", "mcts", "mcts-epa"}
@@ -134,6 +136,12 @@ def _init(args: dict) -> None:
                                            max_depth=args["mcts_depth"])
     if (rl_model := args.get("rl_model")) is not None:
         coaches["rl"] = RLCoach(coaches["half"], rl_model)
+    if (quarter_params := args.get("quarter_params")) is not None:
+        quarter_clock = Planner(kernel.params, models, leaf, cache_dir=args["cache_dir"], leaf_path=args["leaf"],
+                                defense_calls=calls, keep=KEEP_TABLES, max_to_go=args["max_to_go"],
+                                quarter_params=quarter_params)
+        planners["quarter_clock"] = quarter_clock
+        coaches["half_quarter_clock"] = SolverCoach(quarter_clock, "half", "half_quarter_clock")
     _W.update(kernel=kernel, models=models, planner=planner, planners=planners, coaches=coaches)
 
 
@@ -265,6 +273,15 @@ def main() -> None:
             rl_model = QModel.load(args.rl_model, args.rl_margin)
         except OSError as error:
             parser.error(f"cannot read --rl-model {args.rl_model}: {error.strerror}")
+    quarter_params = None
+    if "half_quarter_clock" in names:
+        if any(year >= args.season for year in args.empirical_seasons):
+            parser.error("half_quarter_clock needs --empirical-seasons earlier than --season")
+        try:
+            quarter_params = fit_quarter_clocks(ScrimmageKernel.load(args.kernel_dir).params,
+                                                args.dataset, args.empirical_seasons)
+        except ValueError as error:
+            parser.error(str(error))
 
     pool = scenarios(args.raw_root, args.season)
     rng = np.random.default_rng(args.seed)
@@ -294,7 +311,9 @@ def main() -> None:
         parser.error(f"{args.ep} is missing; fit it with scripts/fit_expected_points.py")
     init = {k: getattr(args, k) for k in ("kernel_dir", "leaf", "ep", "cache_dir", "dataset", "raw_root", "season",
                                           "no_prevent", "max_to_go", "mcts_simulations", "mcts_depth", "prevent_shrink",
-                                          "empirical_seasons", "exploit_seasons")} | {"epa": epa, "rl_model": rl_model}
+                                          "empirical_seasons", "exploit_seasons")} | {
+        "epa": epa, "rl_model": rl_model, "quarter_params": quarter_params,
+    }
     args.output.mkdir(parents=True, exist_ok=True)
     started = time.time()
     records = []

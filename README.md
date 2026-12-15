@@ -116,6 +116,22 @@ bottom of the tree instead of rollouts; it needs the EP model from
 `scripts/fit_expected_points.py`. See "MCTS with expected points at the bottom"
 in `reports/README.md`.
 
+## Experimental quarter-specific clock coach
+
+`half_quarter_clock` solves separate Q2 and Q4 value tables with live-play
+durations and out-of-bounds rates fitted to each quarter's final two minutes.
+It fits those clock laws on the regular-season snaps from `--empirical-seasons`
+and gives each offense-call and outcome bin 50 effective snaps from the shipped
+kernel as a prior. It uses the same scoring, possession transitions, and
+terminal values as `half`. Both coaches play in the shipped simulator.
+
+```sh
+sbatch scripts/tournament.sbatch --season 2024 --empirical-seasons 2021-2023 \
+  --seed 852724 --paired-seeds --scenarios 272 --reps 8 \
+  --pairs 'half_quarter_clock|half,half_quarter_clock|empirical,half|empirical' \
+  --output data/quarter-clock
+```
+
 ## Updating football-mdp
 
 Bump `rev` in `pyproject.toml` and run `uv lock`. The table cache key covers the kernel parameters, leaf, models and this package's planning code, but not football-mdp's source. If football-mdp changes how a transition behaves, delete `data/game/tables/` before you rerun anything.

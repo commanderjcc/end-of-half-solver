@@ -21,6 +21,7 @@ by the leaf instead of by recursion.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from typing import ClassVar
@@ -69,8 +70,9 @@ class Continuation:
     """
 
     def __init__(self, laws: PlanningLaws, leaf: Leaf, receives_second_half: bool, solved: HalfGame | None = None,
-                 *, kick_at_zero: bool = False):
+                 *, kick_at_zero: bool = False, halftime: Callable[[int, bool], float] | None = None):
         self.laws, self.leaf, self.receives = laws, leaf, bool(receives_second_half)
+        self.halftime = halftime  # Q2: O's value at the second-half kickoff, instead of the leaf
         self.q, self.horizon = laws.quarter, laws.horizon
         self.solved = solved
         self.kick_at_zero = kick_at_zero
@@ -147,9 +149,18 @@ class Continuation:
 
     # ------------------------------------------------------------ new possessions
 
+    def _after(self, ts: np.ndarray, seconds) -> np.ndarray:
+        """Clock after something taking ``seconds`` from each of ``ts``; nothing runs through the quarter break."""
+        floor = 0 if self.laws.period is None else np.where(ts > self.laws.period, self.laws.period, 0)
+        if np.ndim(seconds):
+            return np.maximum(ts[:, None] - np.asarray(seconds)[None, :], np.asarray(floor)[..., None])
+        return np.maximum(ts - seconds, floor)
+
     def _end(self, margin: int) -> float:
         if self.q == 4:
             return 1.0 if margin > 0 else 0.5 if margin == 0 else 0.0
+        if self.halftime is not None:
+            return float(self.halftime(margin, self.receives))
         atoms = self.laws.kickoffs["standard"]
         live = atoms.points == 0
         p = atoms.probability[live] / atoms.probability[live].sum()
@@ -215,7 +226,7 @@ class Continuation:
 
     def _kick_atoms(self, margin: int, atoms, o_kicks: bool, ts: np.ndarray) -> np.ndarray:
         """(ts, A, B) value of a kick's outcomes; ``o_kicks`` says whether O is the kicking team."""
-        idx = np.maximum(ts[:, None] - atoms.seconds[None, :], 0)
+        idx = self._after(ts, atoms.seconds)
         live = atoms.points == 0
         opp, own = self.opp_ball(margin), self.own_ball(margin)
         receiver, kicker = (opp, own) if o_kicks else (own, opp)
@@ -305,7 +316,7 @@ class Continuation:
     def _field_goal(self, margin: int, ts: np.ndarray) -> np.ndarray:
         """(snap t, yardline, A, B); attempts beyond ``FG_MAX_YARDLINE`` are -inf."""
         c = self.laws.field_goal_seconds
-        after = np.maximum(ts - c, 0)
+        after = self._after(ts, c)
         y = np.arange(1, NY + 1)
         spot = np.clip(y + 7, 20, 99)  # a miss gives the opponent the spot of the kick
         p = self.laws.field_goal[ts][:, :, None, None]
@@ -319,7 +330,7 @@ class Continuation:
         rare = {6: self.touchdown(margin), -6: self.defense_touchdown(margin)}
         opp, own = self.opp_ball(margin), self.own_ball(margin)
         for y, atoms in self.laws.punts.items():
-            idx = np.maximum(ts[:, None] - np.maximum(atoms.seconds, self.min_punt_seconds)[None, :], 0)
+            idx = self._after(ts, np.maximum(atoms.seconds, self.min_punt_seconds))
             live = atoms.points == 0
             total = np.zeros((len(ts), NT, NT))
             # Receiving team's ball; a blocked punt the kicking team recovers short of the line
@@ -442,6 +453,13 @@ class PossessionGame:
         self.INT = self.TOD + NY
         self.FUM = self.INT + 4 * NY
         self.R = self.FUM + 4 * NY
+        # Whole halves: dead balls after going out of bounds before the protected window, when the
+        # clock restarts on the ready signal. Elsewhere out of bounds stops the clock (``STOP``).
+        self.ready = laws.protected is not None
+        self.READY = self.R
+        if self.ready:
+            self.R += self.np
+        self.OOB = self.READY if self.ready else self.STOP
         key = (id(laws), max_to_go, self.calls)
         if key not in self._shared:
             self._shared[key] = [self._scrimmage_matrix(o) for o in range(4)]
@@ -491,7 +509,7 @@ class PossessionGame:
             saf_p = low[f, y - 100 - GAIN_MIN]
             p = play[f[:, None], gi]
             run_col = np.where(turnover_on_downs, self.TOD + y2 - 1, self.RUN + later)
-            stop_col = np.where(turnover_on_downs, self.TOD + y2 - 1, self.STOP + later)
+            stop_col = np.where(turnover_on_downs, self.TOD + y2 - 1, self.OOB + later)
             moving = np.where(turnover_on_downs, 1.0, 1 - oob)
             rows += [r, r, np.repeat(r, NY), np.repeat(r, NY)]
             cols += [BIN_OF_GAIN[y - GAIN_MIN] * R + self.TD, BIN_OF_GAIN[y - 100 - GAIN_MIN] * R + self.SAF,
@@ -535,8 +553,8 @@ class PossessionGame:
 
     # ------------------------------------------------------------ frontier rows
 
-    def _rows(self, t: int, snap: np.ndarray, dead: np.ndarray) -> np.ndarray:
-        """All frontier rows at clock ``t`` (R, 16)."""
+    def _rows(self, t: int, snap: np.ndarray, dead: np.ndarray, ready: np.ndarray | None = None) -> np.ndarray:
+        """All frontier rows at clock ``t`` (R, 16); ``ready`` is unused inside the protected window."""
         out = np.empty((self.R, AB), dtype=np.float32)
         out[self.RUN:self.STOP] = dead.reshape(self.np, AB)
         out[self.STOP:self.TD] = snap.reshape(self.np, AB)
@@ -545,13 +563,20 @@ class PossessionGame:
         out[self.SAF] = saf[t]
         out[self.TOD:self.INT] = tod[t]
         out[self.INT:self.FUM] = turnovers[t, 0]
-        out[self.FUM:] = turnovers[t, 1]
+        out[self.FUM:self.FUM + 4 * NY] = turnovers[t, 1]
+        if self.ready:
+            out[self.READY:] = (snap if t <= self.laws.protected else ready).reshape(self.np, AB)
         return out
+
+    def _stopped(self, t: int, after: int) -> bool:
+        """A play or runoff from ``t`` to ``after`` ran into the two-minute warning or the quarter break."""
+        period = self.laws.boundary(t)
+        return bool(period and after <= period) or (self.q in (2, 4) and t > WARNING_SECONDS >= after)
 
     def _frontier(self, tables: Tables, t: int, after: int, index: np.ndarray) -> np.ndarray:
         """Frontier rows ``index`` (n, 16) at clock ``after`` for a snap at ``t``."""
         index = np.asarray(index)
-        crossed = self.q in (2, 4) and t > WARNING_SECONDS >= after
+        crossed = self._stopped(t, after)
         if tables.rows is not None and not crossed:
             return tables.rows[after][index]
         out = np.empty((index.size, AB), dtype=np.float32)
@@ -564,11 +589,18 @@ class PossessionGame:
                 out[run] = tables.dead[after][states].reshape(-1, AB)
             else:  # tables loaded from disk keep only snap values; rebuild just these dead balls
                 out[run] = self._dead_value(tables.snap, after, states).reshape(-1, AB)
+        ready = (index >= self.READY) if self.ready else np.zeros(index.shape, bool)
+        if ready.any():
+            states = index[ready] - self.READY
+            if crossed or after <= self.laws.protected:  # out of bounds stops the clock
+                out[ready] = tables.snap[after, states].reshape(-1, AB)
+            else:
+                out[ready] = self._dead_value(tables.snap, after, states, "ready").reshape(-1, AB)
         td, saf, tod, turnovers = self._ends()
         blocks = ((self.STOP, self.TD, tables.snap[after].reshape(self.np, AB)),
                   (self.TD, self.SAF, td[after][None]), (self.SAF, self.TOD, saf[after][None]),
                   (self.TOD, self.INT, tod[after]), (self.INT, self.FUM, turnovers[after, 0]),
-                  (self.FUM, self.R, turnovers[after, 1]))
+                  (self.FUM, self.FUM + 4 * NY, turnovers[after, 1]))
         for lo, hi, source in blocks:
             mask = (index >= lo) & (index < hi)
             if mask.any():
@@ -577,11 +609,12 @@ class PossessionGame:
 
     def _time_weights(self, o: int, t: int) -> np.ndarray:
         time = self.laws.time[o]
-        if t >= time.shape[1] - 1:
+        span = t - self.laws.boundary(t)
+        if span >= time.shape[1] - 1:
             return time
-        w = time[:, : t + 1].copy()
-        w[:, t] += time[:, t + 1:].sum(axis=1)
-        return w  # (groups, j = 0..t); j = 0 carries no mass; longer plays end the period
+        w = time[:, : span + 1].copy()
+        w[:, span] += time[:, span + 1:].sum(axis=1)
+        return w  # (groups, j = 0..span); j = 0 carries no mass; longer plays end the period
 
     def cells(self, tables: Tables, t: int, states: np.ndarray | None = None) -> np.ndarray:
         """Scrimmage payoffs (n, 4 offense, defense calls, 16) at snap clock ``t``."""
@@ -620,14 +653,16 @@ class PossessionGame:
             blocks = tables.rows.segments(t - last, t)
         else:
             blocks = [(t - last, tables.rows[t - last:t])]
-        if self.q in (2, 4) and t > WARNING_SECONDS:
+        if (self.q in (2, 4) and t > WARNING_SECONDS) or self.laws.boundary(t):
             out = []
             for start, window in blocks:
-                crossed = [i for i in range(len(window)) if start + i <= WARNING_SECONDS]
+                crossed = [i for i in range(len(window)) if self._stopped(t, start + i)]
                 if crossed:
                     window = window.copy()
-                    for i in crossed:  # a play that ran through the two-minute warning stops the clock
+                    for i in crossed:  # a play that ran into the warning or the quarter break stops the clock
                         window[i, self.RUN:self.STOP] = window[i, self.STOP:self.TD]
+                        if self.ready:
+                            window[i, self.READY:] = window[i, self.STOP:self.TD]
                 out.append((start, window))
             blocks = out
         return blocks
@@ -648,28 +683,34 @@ class PossessionGame:
 
     # ------------------------------------------------------------ solving
 
-    def _dead(self, snap: np.ndarray, t: int, states: np.ndarray | None = None) -> tuple[np.ndarray, ...]:
-        """Clock-decision option values at a running-clock dead ball at ``t``: tempo (3, n, 4, 4), timeouts."""
+    def _dead(self, snap: np.ndarray, t: int, states: np.ndarray | None = None,
+              restart: str = "running") -> tuple[np.ndarray, ...]:
+        """Clock-decision option values at a dead ball at ``t`` whose clock restarts on ``restart``
+        (``running``, or ``ready`` in a whole half): tempo (3, n, 4, 4), timeouts."""
         s = slice(None) if states is None else states
         end = self.cont.end(self.margin)
         zone = clock_zone(self.q, t)
+        period = self.laws.boundary(t)
 
         def at(after: int) -> np.ndarray:
-            if self.q in (2, 4) and t > WARNING_SECONDS >= after:
-                return snap[int(WARNING_SECONDS)][s]
-            if after <= 0:
-                return np.full_like(snap[0][s], end)
-            return snap[after][s]
+            if period and after <= period:  # the quarter ends; the next one starts with the clock stopped
+                after = period
+            elif self.q in (2, 4) and t > WARNING_SECONDS >= after:
+                after = int(WARNING_SECONDS)
+            elif after <= 0:
+                return np.full(snap[0, s].shape, end, dtype=np.float32)
+            return np.asarray(snap[after, s], dtype=np.float32)  # half-precision tables are summed in float32
 
+        runoff = self.laws.runoff if restart == "running" else self.laws.ready_runoff
         tempo = []
         for name in TEMPOS:
-            pmf = self.laws.runoff[(name, zone)]
+            pmf = runoff[(name, zone)]
             tempo.append(sum(p * at(t - r) for r, p in enumerate(pmf) if p > 0))
-        boundary = WARNING_SECONDS if self.q in (2, 4) and t > WARNING_SECONDS else 0.0
+        boundary = period or (WARNING_SECONDS if self.q in (2, 4) and t > WARNING_SECONDS else 0.0)
         available = int(t - boundary)
         timeouts = []
         for caller in ("offense", "defense"):
-            pmf = self.laws.delay_pmf(caller, zone, available)
+            pmf = self.laws.delay_pmf(caller, zone, available, restart)
             v = sum(p * at(t - d) for d, p in enumerate(pmf) if p > 0)
             shifted = np.full_like(v, -np.inf if caller == "offense" else np.inf)
             if caller == "offense":
@@ -679,10 +720,15 @@ class PossessionGame:
             timeouts.append(shifted)
         return np.stack(tempo), timeouts[0], timeouts[1]
 
-    def _dead_value(self, snap: np.ndarray, t: int, states: np.ndarray | None = None) -> np.ndarray:
+    def _ready_value(self, snap: np.ndarray, t: int) -> np.ndarray | None:
+        """Every ready-restart dead ball at ``t``, where out of bounds does not stop the clock."""
+        return self._dead_value(snap, t, restart="ready") if self.ready and t > self.laws.protected else None
+
+    def _dead_value(self, snap: np.ndarray, t: int, states: np.ndarray | None = None,
+                    restart: str = "running") -> np.ndarray:
         if t == 0:
             return snap[0] if states is None else snap[0][states]
-        tempo, o_to, d_to = self._dead(snap, t, states)
+        tempo, o_to, d_to = self._dead(snap, t, states, restart)
         return np.maximum(o_to, np.minimum(d_to, tempo.max(axis=0)))
 
     def _game_values(self, cells: np.ndarray, specials: np.ndarray, hint: np.ndarray | None = None):
@@ -708,7 +754,7 @@ class PossessionGame:
         for t in range(1, T + 1):
             snap[t] = self._game_values(self.cells(tables, t), self.specials(tables, t), hint)[0]
             dead[t] = self._dead_value(snap, t)
-            rows[t] = self._rows(t, snap[t], dead[t])
+            rows[t] = self._rows(t, snap[t], dead[t], self._ready_value(snap, t))
         tables.rows = None
         return tables
 
@@ -757,10 +803,12 @@ class PossessionGame:
         return SnapDecision(payoff, special, value, offense, col)
 
     def clock_options(self, tables: Tables, t: float, y: float, down: int, to_go: float, own_timeouts: int,
-                      opp_timeouts: int) -> ClockOptions:
+                      opp_timeouts: int, restart: str = "running") -> ClockOptions:
         t = int(min(max(round(t), 1), self.horizon))
         s = np.atleast_1d(self.index(y, down, to_go))
-        tempo, o_to, d_to = self._dead(tables.snap, t, s)
+        if not self.ready:
+            restart = "running"  # end-of-half laws: out of bounds always stops the clock
+        tempo, o_to, d_to = self._dead(tables.snap, t, s, restart)
         a, b = own_timeouts, opp_timeouts
         return ClockOptions(tempo[:, 0, a, b].astype(float), float(o_to[0, a, b]), float(d_to[0, a, b]))
 
@@ -775,16 +823,18 @@ class HalfGame:
     a play takes at least one second, so the values a snap needs (the next snap, or
     the opponent's 1st down after the possession ends) are already known.
 
-    Margins beyond ``cap`` are planned at the cap. In Q2 the leaf still values the
-    second-half kickoff (``Continuation.end``); Q4 ends in a win, tie or loss.
+    Margins beyond ``cap`` are planned at the cap. In Q2 the second-half kickoff is valued
+    by ``halftime`` (the solved second half) or else by the leaf (``Continuation.end``);
+    Q4 ends in a win, tie or loss.
     """
 
     def __init__(self, laws: PlanningLaws, leaf: Leaf, cap: int, max_to_go: int = 20,
-                 defense_calls: tuple[str, ...] = DEFENSE, snaps: dict[tuple[int, bool], np.ndarray] | None = None):
+                 defense_calls: tuple[str, ...] = DEFENSE, snaps: dict[tuple[int, bool], np.ndarray] | None = None,
+                 halftime: Callable[[int, bool], float] | None = None):
         self.laws, self.leaf, self.cap = laws, leaf, int(cap)
         self.q, self.horizon = laws.quarter, laws.horizon
         receives = (False, True) if self.q == 2 else (False,)
-        self._conts = {r: Continuation(laws, leaf, r, solved=self) for r in receives}
+        self._conts = {r: Continuation(laws, leaf, r, solved=self, halftime=halftime) for r in receives}
         self.games = {(m, r): PossessionGame(laws, leaf, m, r, max_to_go, defense_calls, solved=self)
                       for m in range(-self.cap, self.cap + 1) for r in receives}
         y = np.arange(1, NY + 1)
@@ -806,31 +856,48 @@ class HalfGame:
         snap = self.snaps[self.key(margin, receives)]
         return np.asarray(snap[ts[:, None], self._first[None, :]], dtype=float)
 
-    def solve(self) -> dict[tuple[int, bool], Tables]:
-        """Backward induction over the whole half, from its end to ``horizon`` seconds."""
+    def solve(self, keys=None, barrier=None, out: dict[tuple[int, bool], np.ndarray] | None = None
+              ) -> dict[tuple[int, bool], Tables]:
+        """Backward induction over the whole half, from its end to ``horizon`` seconds.
+
+        In parallel, each process solves its ``keys`` into shared arrays ``out`` (every key's,
+        writable by all) and waits at ``barrier`` once per clock second, when every snap value
+        at that second is written.
+        """
         T = self.horizon
+        keys = list(self.games) if keys is None else [self.key(*k) for k in keys]
         tables, hints = {}, {}
-        for key, game in self.games.items():
-            snap = np.full((T + 1, game.np, NT, NT), game.cont.end(game.margin), dtype=np.float32)
-            self.snaps[key] = snap
-            tables[key] = Tables(snap, None, RowRing(self.laws.time.shape[2], game.R), solved=True)
+        if out is not None:
+            self.snaps = {self.key(*k): v for k, v in out.items()}
+        for key in keys:
+            game = self.games[key]
+            if out is None:
+                self.snaps[key] = np.full((T + 1, game.np, NT, NT), game.cont.end(game.margin), dtype=np.float32)
+            else:
+                self.snaps[key][0] = game.cont.end(game.margin)
+            tables[key] = Tables(self.snaps[key], None, RowRing(self.laws.time.shape[2], game.R), solved=True)
             hints[key] = np.full(game.np * AB, -1)
         conts = list(self._conts.values())
         for c in conts:
             c.now = 0
-        for key, game in self.games.items():
-            tables[key].rows[0] = game._rows(0, tables[key].snap[0], tables[key].snap[0])
+        for key in keys:
+            snap = tables[key].snap
+            tables[key].rows[0] = self.games[key]._rows(0, snap[0], snap[0])
+        if barrier is not None:
+            barrier.wait()
         for t in range(1, T + 1):
             for c in conts:  # snaps at t need possession ends up to t - 1
                 c.now = t - 1
-            for key, game in self.games.items():
-                tab = tables[key]
+            for key in keys:
+                game, tab = self.games[key], tables[key]
                 tab.snap[t] = game._game_values(game.cells(tab, t), game.specials(tab, t), hints[key])[0]
+            if barrier is not None:
+                barrier.wait()
             for c in conts:  # every team's snap at t is known: possession ends at t can be valued
                 c.now = t
-            for key, game in self.games.items():
-                tab = tables[key]
-                tab.rows[t] = game._rows(t, tab.snap[t], game._dead_value(tab.snap, t))
+            for key in keys:
+                game, tab = self.games[key], tables[key]
+                tab.rows[t] = game._rows(t, tab.snap[t], game._dead_value(tab.snap, t), game._ready_value(tab.snap, t))
         for tab in tables.values():
             tab.rows = None
         return tables

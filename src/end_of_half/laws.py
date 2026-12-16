@@ -45,6 +45,10 @@ INCOMPLETE, SACK, TURNOVER = N_BINS, N_BINS + 1, N_BINS + 2
 QUANTILE_DRAWS = 400  # equal-probability points used to discretize continuous laws
 FG_MAX_YARDLINE = 47  # attempts up to 65 yards
 PUNT_MIN_YARDLINE = 30
+QUARTER_SECONDS = 900
+# Out of bounds stops the clock only this close to the end of each half (Rule 4-3); earlier, it
+# restarts on the ready-for-play signal.
+PROTECTED_SECONDS = {2: 120, 4: 300}
 
 
 def split_mass(values: np.ndarray, weights: np.ndarray | None = None, minimum: int = 0,
@@ -151,15 +155,30 @@ class PlanningLaws:
     spike_seconds: int = 1
     field_goal_seconds: int = int(FIELD_GOAL_SECONDS)
     drain_floor: np.ndarray | None = None  # pmf no drain runoff inside the two-minute warning falls below
+    # Whole halves (``build(..., whole_half=True)``): the clock counts the seconds left in the half,
+    # the earlier quarter ends at ``period`` (the clock stops there), out of bounds stops the clock
+    # only at or under ``protected`` seconds, and before that the clock restarts on the ready signal.
+    period: int | None = None
+    protected: int | None = None
+    ready_runoff: dict[tuple[str, str], np.ndarray] | None = None  # (tempo, zone) -> pmf
+    ready_delay: dict[tuple[str, str], np.ndarray] | None = None  # (caller, zone) -> quantile table
 
-    def delay_pmf(self, caller: str, zone: str, available: int) -> np.ndarray:
+    @property
+    def whole_half(self) -> bool:
+        return self.period is not None
+
+    def boundary(self, t: int) -> int:
+        """The clock stoppage a play or runoff from ``t`` cannot run through: the quarter break or 0."""
+        return self.period if self.period is not None and t > self.period else 0
+
+    def delay_pmf(self, caller: str, zone: str, available: int, restart: str = "running") -> np.ndarray:
         """Timeout delay pmf conditional on the timeout coming before ``available`` seconds pass.
 
         As in ``BetweenPlayClock.advance``: draw from the table's quantile function below the
         boundary, or call the timeout at once when the table has no mass there. Integer splitting
         never reaches the boundary itself, so the timeout still leaves time on the clock.
         """
-        table = self.delay[(caller, zone)]
+        table = (self.delay if restart == "running" else self.ready_delay)[(caller, zone)]
         top = float(1 - survival(table, available))
         if top <= 0 or available <= 1:
             return np.array([1.0])
@@ -169,10 +188,15 @@ class PlanningLaws:
         return pmf[:available]
 
     @classmethod
-    def build(cls, params: KernelParameters, models: Models, quarter: int, horizon: int) -> PlanningLaws:
+    def build(cls, params: KernelParameters, models: Models, quarter: int, horizon: int, *,
+              whole_half: bool = False, period: int = QUARTER_SECONDS) -> PlanningLaws:
+        """Laws for the end of Q2 or Q4, or with ``whole_half`` for the half that ends there.
+
+        A whole half's clock counts seconds left in the half, up to ``horizon <= 2 * period``.
+        """
         if quarter not in (2, 4):
             raise ValueError("The end-of-half game covers Q2 and Q4")
-        limit = 120 if quarter == 2 else 300  # out-of-bounds stops the clock throughout
+        limit = 2 * period if whole_half else PROTECTED_SECONDS[quarter]  # else out of bounds always stops it
         if not 1 <= horizon <= limit:
             raise ValueError(f"Q{quarter} horizon must be 1..{limit} seconds")
         mech = params.mech / params.mech.sum(-1, keepdims=True)
@@ -192,17 +216,24 @@ class PlanningLaws:
         for y in range(1, FG_MAX_YARDLINE + 1):
             distance = y + FIELD_GOAL_DISTANCE_ADD
             for t in range(1, horizon + 1):
+                early = whole_half and t > period  # the half's earlier quarter
                 field_goal[t, y - 1] = models.field_goal.predict_proba(
-                    distance, quarter=quarter, quarter_seconds_remaining=t, **context)
+                    distance, quarter=quarter - early, quarter_seconds_remaining=t - early * period, **context)
         punts = {y: _punt_atoms(models, y) for y in range(PUNT_MIN_YARDLINE, 100)}
         kickoffs = {"standard": _kickoff_atoms(models, "standard", 35.0),
                     "onside": _kickoff_atoms(models, "onside", 35.0),
                     "safety": _kickoff_atoms(models, "standard", 20.0)}
         tries = dict(models.try_probabilities)
+        whole = {}
+        if whole_half:
+            whole = {"period": period, "protected": PROTECTED_SECONDS[quarter],
+                     "ready_runoff": {(t, z): table_pmf(clock.runoff_table("ready", t, z)) for t in TEMPOS for z in ZONES},
+                     "ready_delay": {(c, z): np.asarray(clock.delay_table("ready", c, z), float)
+                                     for c in CALLERS for z in ZONES}}
         return cls(quarter, horizon, mech, play, sack, params.oob, time, law, td, runoff, delay, field_goal,
                    punts, kickoffs, tries, kneel_seconds=max(1, round(KNEEL_SECONDS)),
                    spike_seconds=max(1, round(SPIKE_SECONDS)),
-                   drain_floor=drain_floor(clock))
+                   drain_floor=drain_floor(clock), **whole)
 
 
 def _punt_atoms(models: Models, yardline: int) -> KickAtoms:

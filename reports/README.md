@@ -283,6 +283,38 @@ In the 12-rep run `half_exploit` scores 0.550 [0.547, 0.553] in Q2 and 0.585 [0.
 
 **3. Not tried.** Planning with penalties folded into the laws needs penalty yardage, down and clock laws for each call. It did not fit the time box. The other known approximations (yards-to-go cap, margin cap, Q2 halftime leaf) had no cheap test with a clear expected gain.
 
+## Whole game
+
+The `half` solver plans only the last two minutes of a half and values Q2's end with the nflverse leaf. The opt-in `game` coach (`GameCoach`, `whole.py`) extends the same exact backward induction to all 1,800 seconds of each half. The first half ends at the solved second-half kickoff, so no leaf is used anywhere. The planner models the Q1/Q3 break (the clock stops and the same possession and timeouts resume) and out of bounds restarting on the ready signal before 2:00 of Q2 and 5:00 of Q4. Margins run to ±21, giving 129 tables and about 60 GB at half precision.
+
+**Run.** ORC job 16436360 on one 128-core node took 3 h 1 min. Solving the second half took 25 min and the first half 40 min. The tournament took 40 min for 7,608 games, with both seats and 4 reps per scenario.
+
+**Sanity check.** Inside Q4's last 2:00, the second-half tables should match the `half` tables, since only the margin cap differs. Over margins −8..8 the largest gap is 0.0005, which is half-precision rounding (`solve.json`).
+
+| Start (2024 situations) | X vs Y | Score [95%] | Net points [95%] | Scenarios |
+| --- | --- | --- | --- | --- |
+| Opening kickoff | `game` vs `empirical` | **0.750 [0.719, 0.779]** | +4.23 [+3.42, +5.04] | 400 |
+| Second-half kickoff | `game` vs `empirical` | **0.642 [0.625, 0.657]** | +1.00 [+0.59, +1.37] | 272 |
+| Late Q4 | `game` vs `empirical` | 0.584 [0.567, 0.600] | +0.41 [+0.27, +0.55] | 193 |
+| Late Q4 | `game` vs `half` | 0.500 [0.500, 0.501] | +0.01 [+0.00, +0.02] | 193 |
+| Late Q4 | `half` vs `empirical` | 0.584 [0.567, 0.603] | +0.41 [+0.27, +0.55] | 193 |
+
+Scores are X's win probability at the end of the game against Y from the same situation (ties count ½). **Verdict:** planning the whole game gains much more than planning the end of a half. From the opening kickoff, `game` wins 75% of games against replayed NFL behaviour. From the second-half kickoff it wins 64%. In the last two minutes `game` and `half` are indistinguishable, as the sanity check predicts.
+
+![Win probability over the game and at halftime](whole-game/values.png)
+
+**Win probability over the game.** The solver's value for 1st & 10 at the own 25 (solid) tracks the nflverse leaf (dashed) through the first half. At halftime it jumps to the second-half kickoff. In the second half the solver mostly values the leading team above the leaf and the trailing team below it. The solver's halftime curve (right) is a smooth version of the leaf. It gives a tied receiving team about 5 percentage points more (0.553 vs 0.503).
+
+![Fourth-down choices](whole-game/fourth_down.png)
+
+**Fourth down.** Tied with three timeouts each, the solver goes for it on 4th & 1 from anywhere on the field in every panel. Early in the game it goes for it on about 48% of the map, up to 4th & 7 to 8 between the 20s. At 5:00 of Q4 it goes for it on 71% and almost never punts. With 0:30 left it punts from its own half on all but short yardage, because a tie is worth ½ and overtime is not modelled.
+
+![Offense tempo](whole-game/tempo.png)
+
+**Tempo.** At 2nd & 6 at midfield, a trailing offense hurries for nearly the whole game, and a leading offense drains the clock. A tied offense plays at normal tempo early, and drains in the second half. Before halftime every margin hurries and then calls a timeout, as in the `half` two-minute drill.
+
+**Caveats.** Everything rests on the shipped kernel and simulator, so these are gains against replayed coaching inside this model, not against real teams. Margins beyond ±21 are planned at ±21. Ties at the end of Q4 count ½ and there is no overtime. The kernel's play laws do not depend on the clock, so the plan cannot reflect, for example, defenses playing softer late in games. Yards to go are capped at 20, as in `half`.
+
 ## Reproduce
 
 ```sh
@@ -311,8 +343,10 @@ python scripts/tournament.py --scenarios 250 --reps 4 --seed 11 --output reports
 python scripts/tournament.py --scenarios 250 --reps 12 --seed 13 --output reports/tournament-exploit-12reps \
     --pairs 'half|empirical,half_exploit|empirical'
 uv run python scripts/paired_gain.py 'half_exploit|empirical' 'half|empirical' reports/tournament-exploit/games.jsonl.gz
+# Whole game (ORC: 128 CPUs, 500 GB, about 3 h; tables about 60 GB)
+sbatch scripts/whole_game.sbatch
 ```
 
 Solved tables are cached as half-precision snap values under `data/game/tables/<fingerprint>/` (about 30 MB each; Git-ignored). The fingerprint covers the kernel parameters, the leaf, the planning code and the models' context. On this VM, scikit-learn's histogram trees must run with one OpenMP thread (`value.py` pins it), or they run about 100 times slower.
 
-Files: `tournament/`, `tournament-no-prevent/`, `tournament-epa/` and `tournament-mcts-epa-quick/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), the `tournament-variants*/` and `tournament-exploit*/` runs (games gzipped, `paired_gain.json` where computed), `strategy_maps.json` and figures, `win_probability.json`.
+Files: `tournament/`, `tournament-no-prevent/`, `tournament-epa/` and `tournament-mcts-epa-quick/` (`summary.json`, every game in `games.jsonl`, `scenarios.csv`), the `tournament-variants*/` and `tournament-exploit*/` runs (games gzipped, `paired_gain.json` where computed), `strategy_maps.json` and figures, `win_probability.json`, and `whole-game/` (`solve.json`, `maps.json`, figures, `summary.json`, games gzipped).

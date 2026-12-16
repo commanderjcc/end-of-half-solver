@@ -1,0 +1,119 @@
+{
+ "season": 2024,
+ "seed": 2026,
+ "late_q4_starts": 193,
+ "second_half_kickoffs": 272,
+ "opening_kickoff_games": 400,
+ "reps": 4,
+ "empirical_seasons": [
+  2021,
+  2022,
+  2023
+ ],
+ "seconds": 2370,
+ "status": {
+  "complete": 7608
+ },
+ "mean_seconds_per_game": {
+  "1": 151.3,
+  "3": 67.8,
+  "4": 6.8
+ },
+ "results": [
+  {
+   "pair": "game|empirical",
+   "x": "game",
+   "y": "empirical",
+   "scenarios": 400,
+   "games": 800,
+   "x_score": 0.75,
+   "ci95": [
+    0.71875,
+    0.779375
+   ],
+   "x_points": 4.23375,
+   "points_ci95": [
+    3.4174375,
+    5.036437499999999
+   ],
+   "dropped_games": 0,
+   "start": "opening kickoff"
+  },
+  {
+   "pair": "game|empirical",
+   "x": "game",
+   "y": "empirical",
+   "scenarios": 272,
+   "games": 2176,
+   "x_score": 0.6415441176470589,
+   "ci95": [
+    0.6252240349264706,
+    0.6573988970588235
+   ],
+   "x_points": 1.0027573529411764,
+   "points_ci95": [
+    0.5914292279411765,
+    1.3704388786764703
+   ],
+   "dropped_games": 0,
+   "start": "second-half kickoff"
+  },
+  {
+   "pair": "game|empirical",
+   "x": "game",
+   "y": "empirical",
+   "scenarios": 193,
+   "games": 1544,
+   "x_score": 0.5841968911917098,
+   "ci95": [
+    0.5670255829015545,
+    0.6003966968911917
+   ],
+   "x_points": 0.40932642487046633,
+   "points_ci95": [
+    0.2720045336787565,
+    0.5498866580310879
+   ],
+   "dropped_games": 0,
+   "start": "late Q4"
+  },
+  {
+   "pair": "game|half",
+   "x": "game",
+   "y": "half",
+   "scenarios": 193,
+   "games": 1544,
+   "x_score": 0.5003238341968912,
+   "ci95": [
+    0.5,
+    0.5009715025906736
+   ],
+   "x_points": 0.009715025906735751,
+   "points_ci95": [
+    0.0019430051813471502,
+    0.019430051813471502
+   ],
+   "dropped_games": 0,
+   "start": "late Q4"
+  },
+  {
+   "pair": "half|empirical",
+   "x": "half",
+   "y": "empirical",
+   "scenarios": 193,
+   "games": 1544,
+   "x_score": 0.5841968911917098,
+   "ci95": [
+    0.5673494170984457,
+    0.6026554404145078
+   ],
+   "x_points": 0.40803108808290156,
+   "points_ci95": [
+    0.2661917098445596,
+    0.5499190414507769
+   ],
+   "dropped_games": 0,
+   "start": "late Q4"
+  }
+ ]
+}

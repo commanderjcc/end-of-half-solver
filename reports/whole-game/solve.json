@@ -1,0 +1,45 @@
+{
+ "margin_cap": 21,
+ "workers": 128,
+ "max_to_go": 20,
+ "second_half": {
+  "seconds": 1504,
+  "tables": 43,
+  "clock_seconds": 1800,
+  "states_per_second": 126720,
+  "gigabytes_on_disk": 19.6
+ },
+ "first_half": {
+  "seconds": 2388,
+  "tables": 86,
+  "clock_seconds": 1800,
+  "states_per_second": 126720,
+  "gigabytes_on_disk": 39.3
+ },
+ "half_q4": {
+  "seconds": 89,
+  "tables": 33,
+  "clock_seconds": 120,
+  "states_per_second": 126720,
+  "gigabytes_on_disk": 1.0
+ },
+ "q4_last_120s_vs_half_max_abs_diff": {
+  "-8": 0.0001,
+  "-7": 0.0002,
+  "-6": 0.0005,
+  "-5": 0.0005,
+  "-4": 0.0005,
+  "-3": 0.0005,
+  "-2": 0.0005,
+  "-1": 0.0005,
+  "0": 0.0005,
+  "1": 0.0005,
+  "2": 0.0005,
+  "3": 0.0005,
+  "4": 0.0005,
+  "5": 0.0005,
+  "6": 0.0005,
+  "7": 0.0005,
+  "8": 0.0005
+ }
+}

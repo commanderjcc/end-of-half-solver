@@ -21,7 +21,7 @@ from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 import numpy as np
-from football_transition.core.rules import GameState, UnsupportedTransitionError
+from football_transition.core.rules import GameState, UnsupportedTransitionError, advance_period
 from football_transition.transition.clock import ClockDecision
 from football_transition.transition.step import Models, step
 
@@ -69,9 +69,33 @@ def play_half(start: GameState, team_a: str, coaches: dict[str, Coach], context:
     """
     if start.quarter != context.quarter or start.quarter not in (2, 4):
         raise ValueError("Start in the context's quarter, Q2 or Q4")
+    return _play(start, team_a, coaches, context, kernel, models, rng, end_value, max_plays, start.quarter)
+
+
+def play_game(start: GameState, team_a: str, coaches: dict[str, Coach], context: HalfContext, *, kernel,
+              models: Models, rng: np.random.Generator, max_plays: int = 400) -> HalfResult:
+    """Play from any snap or kick state through the quarter breaks and halftime to the end of Q4.
+
+    The team that is not ``context.second_half_receiver`` kicks off the second half. Utility is
+    team A's win (1), tie (½) or loss (0); a tie is not played into overtime.
+    """
+    if start.quarter <= 2 and context.second_half_receiver not in (start.offense, start.defense):
+        raise ValueError("A first-half start needs the second-half receiver")
+    return _play(start, team_a, coaches, context, kernel, models, rng,
+                 lambda m: 1.0 if m > 0 else 0.5 if m == 0 else 0.0, max_plays, 4)
+
+
+def _play(start, team_a, coaches, context, kernel, models, rng, end_value, max_plays, last_quarter) -> HalfResult:
     state, plays, actions = start, 0, Counter()
     try:
-        while state.phase not in {"period_end", "final"}:
+        while True:
+            if state.phase == "period_end" and state.quarter < last_quarter:
+                receiver = context.second_half_receiver
+                kicker = None if state.quarter != 2 else state.defense if receiver == state.offense else state.offense
+                state = advance_period(state, second_half_kicking_team=kicker)
+                continue
+            if state.phase in {"period_end", "final"}:
+                break
             if plays >= max_plays:
                 return HalfResult(np.nan, _margin(state, team_a), plays, "play_limit", actions)
             off, de = state.offense, state.defense

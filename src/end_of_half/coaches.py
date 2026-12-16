@@ -12,6 +12,9 @@
   (the full-game analogue).
 - ``epa`` and ``epa-possession``: the one-snap and possession solvers planning with
   expected points (``epa.py``), so each maximizes EPA.
+- ``GameCoach`` (``game``): exact backward induction over the whole game (``whole.py``).
+  Each half is solved over all 1,800 seconds, and the first half ends at the solved
+  second-half kickoff instead of the leaf. It plays any quarter.
 
 Variants of ``half`` for the Prevent question (the kernel's Prevent cells rest on
 about 0.8% of snaps): plan with a ``Planner`` built without Prevent, or on
@@ -47,10 +50,11 @@ from football_transition.transition.clock import TEMPOS, EmpiricalClockPolicy
 from football_transition.transition.empirical_policy import DIST_EDGES, EmpiricalPolicy
 from football_transition.transition.step import KNEEL_SECONDS, Models
 
-from .laws import PlanningLaws
+from .laws import QUARTER_SECONDS, PlanningLaws
 from .play import HalfContext, Side
 from .possession import ACTIONS, KNEEL_SAFE_YARDLINE, Continuation, HalfGame, PossessionGame, Tables
 from .value import Leaf
+from .whole import halftime_value, solve_half
 
 KINDS = ("lindsey", "possession", "half")
 KNEEL_RUNOFF = 40.0  # game-clock seconds the runoff after a kneel drains, roughly
@@ -103,7 +107,7 @@ class EmpiricalCoach:
         return "kickoff"
 
 
-PLANNING_SOURCES = ("laws.py", "possession.py", "value.py", "matrix.py")
+PLANNING_SOURCES = ("laws.py", "possession.py", "value.py", "matrix.py", "whole.py")
 
 
 def fingerprint(params: KernelParameters, models: Models, leaf_path: Path | None, horizon: int,
@@ -150,6 +154,7 @@ class Planner:
     """
 
     MARGIN_CAP: ClassVar[dict[int, int]] = {2: 14, 4: 16}  # larger margins are planned at the cap
+    WHOLE_CAP: ClassVar[int] = 21  # the whole game's tables, both halves
 
     def __init__(self, params: KernelParameters, models: Models, leaf: Leaf, *, horizon: int = 120,
                  defense_calls: tuple[str, ...] = DEFENSE, cache_dir: Path | None = None,
@@ -178,6 +183,10 @@ class Planner:
         self._games: OrderedDict[tuple, PossessionGame] = OrderedDict()
         self._tables: OrderedDict[tuple, Tables] = OrderedDict()
         self._halves: dict[int, HalfGame] = {}
+        self._wholes: dict[int, HalfGame] = {}
+        self.whole_cap, self.whole_period = self.WHOLE_CAP, QUARTER_SECONDS
+        # Processes and shared scratch directory for solving a half's margins together (``whole.solve_half``).
+        self.solve_workers, self.solve_scratch = 1, None
 
     def _cache_for(self, quarter: int) -> Path | None:
         return self._quarter_cache_dirs.get(quarter, self.cache_dir)
@@ -219,29 +228,77 @@ class Planner:
         directory = self._cache_for(quarter)
         paths = {k: directory / f"half_q{quarter}_c{cap}_m{k[0]}_r{int(k[1])}.npy" for k in keys} \
             if directory else None
-        if paths is None or not all(p.exists() for p in paths.values()):
+        if paths is None:
             half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls)
-            tables = half.solve()
-            if paths is None:
-                self._halves[quarter] = half
-                return half
-            for k, path in paths.items():
-                _atomic_save(path, tables[k].snap.astype(np.float16))
-            del half, tables
+            half.solve()
+            self._halves[quarter] = half
+            return half
+        if not all(p.exists() for p in paths.values()):
+            solve_half(laws, self.leaf, cap, paths, max_to_go=self.max_to_go, defense_calls=self.calls,
+                       workers=self.solve_workers, scratch=self.solve_scratch)
         # Read back from disk so every process plans with the same (half-precision) values.
         half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls,
                         snaps={k: np.load(p, mmap_mode="r") for k, p in paths.items()})
         self._halves[quarter] = half
         return half
 
+    def whole_laws(self, quarter: int) -> PlanningLaws:
+        """Laws for the whole half ending with ``quarter`` (2 or 4); the clock counts seconds left in the half."""
+        key = ("whole", quarter)
+        if key not in self._laws:
+            period = self.whole_period
+            path = self.cache_dir / f"laws_whole_q{quarter}_p{period}.pkl" if self.cache_dir else None
+            if path is not None and path.exists():
+                self._laws[key] = pickle.loads(path.read_bytes())
+            else:
+                self._laws[key] = PlanningLaws.build(self.params, self.models, quarter, 2 * period, whole_half=True,
+                                                     period=period)
+                if path is not None:
+                    _atomic_write(path, pickle.dumps(self._laws[key]))
+        return self._laws[key]
+
+    def whole(self, quarter: int) -> HalfGame:
+        """Every margin's tables for the whole half ending with ``quarter`` (solved, or read from the cache).
+
+        The first half's second-half kickoff is valued by the solved second half.
+        """
+        if quarter in self._wholes:
+            return self._wholes[quarter]
+        laws, cap = self.whole_laws(quarter), self.whole_cap
+        halftime = halftime_value(self.whole(4)) if quarter == 2 else None
+        keys = [(m, r) for m in range(-cap, cap + 1) for r in ((False, True) if quarter == 2 else (False,))]
+        if self.cache_dir is None:
+            raise ValueError("whole-game tables need a cache_dir")
+        name = f"game_q{quarter}_p{self.whole_period}_c{cap}"
+        paths = {k: self.cache_dir / f"{name}_m{k[0]}_r{int(k[1])}.npy" for k in keys}
+        if not all(p.exists() for p in paths.values()):
+            solve_half(laws, self.leaf, cap, paths, max_to_go=self.max_to_go, defense_calls=self.calls,
+                       halftime=halftime, workers=self.solve_workers, scratch=self.solve_scratch)
+        half = HalfGame(laws, self.leaf, cap, self.max_to_go, defense_calls=self.calls, halftime=halftime,
+                        snaps={k: np.load(p, mmap_mode="r") for k, p in paths.items()})
+        self._wholes[quarter] = half
+        return half
+
     def continuation(self, kind: str, quarter: int, receives: bool) -> Continuation:
-        """Possession-end values (tries, kickoffs) as the coach of ``kind`` plans them."""
+        """Possession-end values (tries, kickoffs) as the coach of ``kind`` plans them.
+
+        For ``game``, ``quarter`` is 2 for the first half and 4 for the second.
+        """
         if kind == "half":
             return self.half(quarter).continuation(receives)
+        if kind == "game":
+            return self.whole(quarter).continuation(receives)
         return self.game(quarter, 0, receives).cont
 
     def tables(self, kind: str, quarter: int, margin: int, receives: bool) -> tuple[PossessionGame, Tables]:
         key = (kind, *self.key(quarter, margin, receives))
+        if kind == "game":  # half-precision snap values on disk; dead balls are valued as queried
+            half = self.whole(quarter)
+            k = half.key(margin, receives)
+            key = ("game", quarter, *k)
+            if key not in self._tables:
+                self._tables[key] = Tables(half.snaps[k], None, None, solved=True)
+            return half.games[k], self._tables[key]
         if kind == "half":
             half = self.half(quarter)
             game = half.games[half.key(margin, receives)]
@@ -342,6 +399,59 @@ class SolverCoach:
 
     def kickoff_choice(self, context, state, rng) -> str:
         cont = self.planner.continuation(self.kind, context.quarter, self._receives(context, state.offense))
+        t, a, b = self._index(state)
+        onside = cont.kick_choice(state.offense_score - state.defense_score)[t, a, b]
+        return "onside_kick" if onside else "kickoff"
+
+
+class GameCoach(SolverCoach):
+    """Plays the whole game's equilibrium (``Planner.whole``) in any quarter.
+
+    The tables count seconds left in the half, so Q1 and Q3 clocks are read 900 s later.
+    """
+
+    def __init__(self, planner: Planner, name: str = "game"):
+        super().__init__(planner, "half", name)
+        self.kind = "game"
+
+    def _half(self, state: GameState) -> int:
+        return 2 if state.quarter <= 2 else 4
+
+    def _receives(self, context: HalfContext, team: str, state: GameState | None = None) -> bool:
+        first_half = state is None or state.quarter <= 2
+        return first_half and context.second_half_receiver == team
+
+    def _lookup(self, context: HalfContext, state: GameState, side: Side = "defense"):
+        margin = state.offense_score - state.defense_score
+        return self.planner.tables("game", self._half(state), margin,
+                                   self._receives(context, state.offense, state))
+
+    def _t(self, state: GameState) -> float:
+        period = self.planner.whole_period  # min(): smaller test periods than the simulator's quarters
+        s = state.seconds_remaining
+        if state.quarter in (1, 3):  # row ``period`` is the next quarter's start: keep live Q1/Q3 clocks above it
+            s = (max(s, 1.0) if s > 0 else 0.0) + period
+        return min(s, 2 * period)
+
+    def _index(self, state: GameState) -> tuple[int, int, int]:
+        return round(self._t(state)), state.offense_timeouts, state.defense_timeouts
+
+    def clock(self, context, state, side, rng) -> tuple[str, bool]:
+        game, tables = self._lookup(context, state, side)
+        options = game.clock_options(tables, self._t(state), state.yardline_100, state.down, state.yards_to_go,
+                                     state.offense_timeouts, state.defense_timeouts, restart=state.clock_restart)
+        if side == "offense":
+            return options.best_tempo, options.offense_calls_timeout
+        return "normal", options.defense_calls_timeout
+
+    def try_choice(self, context, state, rng) -> str:
+        cont = self.planner.continuation("game", self._half(state), self._receives(context, state.offense, state))
+        values = cont.try_values(state.offense_score - 6 - state.defense_score)
+        t, a, b = self._index(state)
+        return max(values, key=lambda name: values[name][t, a, b])
+
+    def kickoff_choice(self, context, state, rng) -> str:
+        cont = self.planner.continuation("game", self._half(state), self._receives(context, state.offense, state))
         t, a, b = self._index(state)
         onside = cont.kick_choice(state.offense_score - state.defense_score)[t, a, b]
         return "onside_kick" if onside else "kickoff"

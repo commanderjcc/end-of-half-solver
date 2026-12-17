@@ -1,0 +1,88 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{tikz}
+\usepackage{pgfplots}
+\usepackage{pgfplotstable}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,decorations.pathreplacing,calc}
+\usepgfplotslibrary{groupplots}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\coach}[1]{\texttt{#1}}
+\newcommand{\half}{\coach{half}}
+\input{figures/style}
+
+\begin{document}
+
+\title{The Last Two Minutes as a Game Between Two Head Coaches}
+
+\author{\IEEEauthorblockN{Josh Christensen}
+\IEEEauthorblockA{Brigham Young University\\
+Provo, Utah, USA}}
+
+\maketitle
+
+\input{sections/s1_abstract_intro}
+\input{sections/s2_simulator_game}
+\input{sections/s3_solving}
+\input{sections/s4_did_not_work}
+\input{sections/s5_results_conclusion}
+
+\begin{thebibliography}{99}
+\footnotesize
+
+\bibitem{melville2025}
+W.~Melville, T.~Mott, C.~Archibald, and D.~Grimsman, ``An extensive
+investigation of strategies in baseball,'' in \emph{Proc. MIT Sloan Sports
+Analytics Conf.}, 2025.
+
+\bibitem{carter1978}
+V.~Carter and R.~E. Machol, ``Optimal strategies on fourth down,''
+\emph{Manage. Sci.}, vol.~24, no.~16, 1978.
+
+\bibitem{romer2006}
+D.~Romer, ``Do firms maximize? Evidence from professional football,''
+\emph{J. Political Economy}, vol.~114, no.~2, pp.~340--365, 2006.
+
+\bibitem{brill2025}
+R.~S. Brill, R.~Yurko, and A.~J. Wyner, ``Analytics, have some humility: A
+statistical view of fourth-down decision making,'' arXiv:2311.03490, 2025.
+
+\bibitem{biro2022}
+P.~Biro and S.~G. Walker, ``A reinforcement learning based approach to play
+calling in football,'' \emph{J. Quant. Anal. Sports}, 2022.
+
+\bibitem{boronico1999}
+J.~S. Boronico and S.~L. Newbert, ``Play calling strategy in American
+football: A game-theoretic stochastic dynamic programming approach,''
+\emph{J. Sport Manage.}, vol.~13, no.~2, pp.~103--113, 1999.
+
+\bibitem{mcgarrity2010}
+J.~P. McGarrity and B.~Linnen, ``Pass or run: An empirical test of the
+matching pennies game using data from the National Football League,''
+\emph{Southern Econ. J.}, vol.~76, no.~3, 2010.
+
+\bibitem{shapley1953}
+L.~S. Shapley, ``Stochastic games,'' \emph{Proc. Nat. Acad. Sci.}, vol.~39,
+no.~10, pp.~1095--1100, 1953.
+
+\bibitem{shapleysnow1950}
+L.~S. Shapley and R.~N. Snow, ``Basic solutions of discrete games,'' in
+\emph{Contributions to the Theory of Games I}, Princeton Univ. Press, 1950.
+
+\bibitem{kocsis2006}
+L.~Kocsis and C.~Szepesv\'ari, ``Bandit based Monte-Carlo planning,'' in
+\emph{Proc. ECML}, 2006, pp.~282--293.
+
+\bibitem{auer2002}
+P.~Auer, N.~Cesa-Bianchi, Y.~Freund, and R.~E. Schapire, ``The nonstochastic
+multiarmed bandit problem,'' \emph{SIAM J. Comput.}, vol.~32, no.~1,
+pp.~48--77, 2002.
+
+\end{thebibliography}
+
+\end{document}

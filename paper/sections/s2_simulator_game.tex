@@ -1,0 +1,94 @@
+\section{The Simulator}
+%======================================================================
+
+The chance player is \emph{football-mdp}, a transition model we built
+separately. Its core is a scrimmage \emph{kernel}. Given the offense call (run,
+screen, short, deep), the defense call (Prevent, aggressive, balanced man,
+balanced zone) and field position, it draws a mechanism (ordinary play,
+incompletion, sack, interception, lost fumble) and then an integer-yard gain.
+Offense labels come from charting and tracking data. Defense labels are mostly
+inferred, and missing labels are kept as soft probabilities. Each snap adds
+log-likelihoods over all 16 call pairs, weighted by the product of the two
+label probabilities. The kernel is a hierarchical Bayesian ANOVA fit with the
+No-U-Turn Sampler on the 2022--2023 seasons, so sparse call pairs borrow
+strength from main effects. Simpler fitted models handle field goals,
+punts, the 2025 kickoff rules, tries, penalties and the between-play clock.
+
+On 2024 held-out snaps, defense
+labels add +0.004 nats per snap to log score, against +0.29 for the offense
+call (flattered by pass-depth labels taken after the play).
+Prevent, a late-half call, rests on 0.83\% of weighted training snaps, and 14
+of its 28 offense-by-field-position cells are empty.
+
+%======================================================================
+\section{The Game}
+\label{sec:game}
+%======================================================================
+
+\begin{figure*}[t]
+\centering
+\input{figures/game_flow}
+\caption{One cycle of the end-of-half game. The clock subgame at a
+running-clock dead ball is sequential. The snap is a
+simultaneous matrix game, and chance resolves the play. After a touchdown the
+scoring team picks its try and, if time remains, the kicking team picks its
+kickoff; these boxes take the acting team's view. Any runoff or play can end
+the half at 0:00, after which only an untimed try remains.}
+\label{fig:flow}
+\end{figure*}
+
+\textbf{Players and payoffs.} Two coaches play, and the simulator is chance. A
+game starts at the first scrimmage snap with 2:00 or less left in Q2 or Q4 and
+ends at 0:00, after any untimed try. In Q4 team $A$ receives $U_A = 1$,
+$\tfrac12$ or $0$ for a win, tie or loss (overtime is out of scope). In Q2, $U_A$ is a learned win probability at the
+second-half kickoff. Team $B$ receives $1-U_A$: late in a half both coaches
+want to win the same game. The snap state
+$s = (t, m, y, d, g, \tau_O, \tau_D, r)$ holds the clock, the offense's
+margin, yard line, down, distance, both teams' timeouts and, in Q2, which team
+receives the second-half kickoff. The state is public; only the opponent's
+current call is hidden (Fig.~\ref{fig:flow}).
+
+\textbf{Simultaneous snap calls.} Alternating moves, as in the baseball
+model, would let one coach see the other's play call. Each snap is therefore a
+zero-sum matrix game (Fig.~\ref{fig:matrix}). Kneel, spike, field goal and punt do not depend on the
+defense call, so they enter as rows that are constant across columns. Each
+cell is an expected continuation value for the team on offense. Let the $4\times4$ scrimmage block have
+value $v_s$ and let the best special action available in $s$ be worth $c$.
+Then the snap is worth $V(s) = \max(c, v_s)$. The offense can secure
+either number, and the defense holds every scrimmage row to at most $v_s$ with its
+scrimmage equilibrium. Our solver takes a special action only when it is
+worth strictly more than $v_s$.
+
+\begin{figure}[t]
+\centering
+\input{figures/snap_matrix}
+\caption{The snap game. The special rows are constant across defense calls.}
+\label{fig:matrix}
+\end{figure}
+
+\textbf{Sequential clock decisions.} A timeout is seen the moment it is
+called, so the clock is modeled sequentially. At a dead ball with the clock
+running, the offense may call a timeout. If it does not, the defense may. If
+neither does, the offense picks a tempo (hurry, normal or drain), each with
+a fitted runoff law. Timeouts come after a fitted delay.
+Each node is a max or a min, so equilibrium mixing happens only at the snap.
+
+\textbf{Possession ends.} After a touchdown the scoring team chooses an extra
+point or a two-point try. The kicking team then chooses a regular or an onside
+kick. The other team usually gets the next possession, but a kicking-team
+recovery of an onside kick or a muffed punt gives the kicking team a new one. The fitted NFL policy
+has no two-point, spike or onside action.
+
+\textbf{Solution concept.} The result is a finite-horizon Shapley stochastic
+game~\cite{shapley1953}. With a public state and zero-sum payoffs it has a
+value. At each snap $v_s = \max_{p}\min_{q} p^\top M(s)\,q$, where $p$ and $q$
+are the offense and defense mixtures and each entry of $M(s)$ averages the
+continuation values of the play's possible outcomes. Our equilibrium solvers (Section~\ref{sec:solve})
+play maximin strategies. In the planning game these secure at least the value in
+expectation against any opponent, and they ignore the opponent's tendencies. The solver's search order
+lists Prevent first, so some ties go to Prevent. In four checked kernels,
+reversing the column order
+moved Prevent's mean share by at most 1.24 percentage points
+(Fig.~\ref{fig:prevent}).
+
+%======================================================================

@@ -1,0 +1,19 @@
+% reports/real-game-validation/summary.json, figure_bins.
+\begin{tikzpicture}
+\begin{axis}[papr, width=\columnwidth, height=40mm,
+    ymin=-8.6, ymax=0.6, ytick={0,-2,-4,-6,-8}, ymajorgrids,
+    xmin=0.5, xmax=7.5, xtick={1,...,7},
+    xticklabels={0, 0--.25, .25--.5, .5--1, 1--2, 2--4, 4+},
+    xlabel={regret of the real call against \coach{half} (WP points)},
+    ylabel={WP change vs zero regret},
+    legend style={at={(0.02,0.03)}, anchor=south west, fill=white, draw=chc!40}, legend cell align=left,
+    axis x line*=bottom, axis y line*=left]
+  \addplot[only marks, mark=-, mark size=4pt, chc, line width=1.2pt]
+    coordinates {(1,0) (2,-0.096) (3,-0.353) (4,-0.709) (5,-1.394) (6,-2.771) (7,-8.055)};
+  \addplot[only marks, mark=*, mark size=1.8pt, offc, error bars/.cd, y dir=both, y explicit,
+      error bar style={line width=0.8pt}, error mark=none]
+    coordinates {(1,0) +- (0,0) (2,-0.252) +- (0,0.175) (3,-0.650) +- (0,0.308) (4,-0.682) +- (0,0.410)
+                 (5,-0.855) +- (0,0.605) (6,-1.442) +- (0,0.882) (7,-4.237) +- (0,1.441)};
+  \legend{one-for-one benchmark, real plays (95\% CI)}
+\end{axis}
+\end{tikzpicture}

@@ -1,0 +1,30 @@
+\begin{tikzpicture}[x=10mm, y=4mm]
+  \def\cols{{"Prevent","Aggr.","Man","Zone"}}
+  % Column headers (defense).
+  \foreach \c/\name in {0/Prevent, 1/Aggr., 2/Man, 3/Zone}
+    \node[font=\tiny, text=defc!80!black] at (\c+0.5, 0.6) {\name};
+  \node[font=\scriptsize\bfseries, text=defc!80!black] at (2, 1.6) {defense calls (column player, min)};
+  % Scrimmage block.
+  \foreach \r/\name in {0/Run, 1/Screen, 2/Short, 3/Deep} {
+    \node[font=\tiny, text=offc!80!black, anchor=east] at (-0.05, -\r-0.5) {\name};
+    \foreach \c in {0,...,3} {
+      \filldraw[fill=offc!7, draw=white, line width=1pt] (\c, -\r) rectangle (\c+1, -\r-1);
+      \node[font=\tiny] at (\c+0.5, -\r-0.5) {$M_{\r\c}$};
+    }
+  }
+  \draw[inkc, line width=0.8pt, rounded corners=1pt] (0,0) rectangle (4,-4);
+  % Special rows: constant across columns.
+  \foreach \r/\name/\sym in {4/Kneel/c_{\mathrm{K}}, 5/Spike/c_{\mathrm{S}}, 6/FG/c_{\mathrm{FG}}, 7/Punt/c_{\mathrm{P}}} {
+    \node[font=\tiny, text=chc, anchor=east] at (-0.05, -\r-0.7) {\name};
+    \filldraw[fill=chc!10, draw=white, line width=1pt] (0, -\r-0.2) rectangle (4, -\r-1.2);
+    \foreach \c in {0,...,3} \node[font=\tiny, text=chc!70!black] at (\c+0.5, -\r-0.7) {$\sym$};
+  }
+  \node[font=\scriptsize\bfseries, text=offc!80!black, rotate=90] at (-1.35, -4.6) {offense calls (row player, max)};
+  % Annotations.
+  \draw[decorate, decoration={brace, amplitude=3pt}, inkc] (4.1, 0) -- (4.1, -4)
+    node[midway, right=3pt, font=\tiny, align=left] {simultaneous\\$4{\times}4$ game,\\value $v_s$\\(Shapley--Snow)};
+  \draw[decorate, decoration={brace, amplitude=3pt}, inkc] (4.1, -4.2) -- (4.1, -8.2)
+    node[midway, right=3pt, font=\tiny, align=left] {the defense\\call cannot\\change these};
+  \node[font=\scriptsize, anchor=north] at (2, -8.6)
+    {$V(s) = \max\bigl(v_s,\ \max_k c_k\bigr)$};
+\end{tikzpicture}

@@ -1,0 +1,111 @@
+\section{What Did Not Work}
+\label{sec:failures}
+%======================================================================
+
+\begin{figure}[t]
+\centering
+\input{figures/path}
+\caption{The project's path. The one-snap and \half{} scores are against the fitted NFL policy: \half{} from the full-pool run of
+Section~\ref{sec:results}, the one-snap coach from the 100-scenario tournament.}
+\label{fig:path}
+\end{figure}
+
+Fig.~\ref{fig:path} summarizes the path.
+
+\subsection{A good predictor is a bad terminal value}
+
+The leaf predicts outcomes well, but a solver optimizes against it, so small
+errors become decisions. \emph{It never reaches 0 or 1.} A leader with the ball
+can kneel out the clock, yet the leaf still gave the trailing team a few
+percent. So the possession solver would sometimes turn the ball over on downs
+to a leader who could kneel rather than play on. We added a \emph{kneel-out floor}: at
+safe field positions, a new possession is worth at least the chance that four
+kneels run out the clock times the payoff at 0:00.
+\emph{It barely separated downs.} Unconstrained, the one-snap coach learned to
+spike away downs at first-and-goal; monotone constraints fixed it.
+\emph{It misprices close leads.} A field goal beats a 1- or 2-point lead, ties
+at 3 and loses at 4, so the big jump in value should be between $+2$ and $+3$.
+In the Q4 state of Fig.~\ref{fig:leaf}, the leaf put it between $+1$ and $+2$. That error flipped
+the try decision. After a Q4 touchdown from down 5 with 2:00 left, the
+possession solver valued going for two at $-9.4$ WP points against the extra
+point; \half{} values it at $+8.3$. A conversion puts the scorer up 3, so a
+field goal only ties. Rather than patch the leaf again, we stopped using it for
+Q4 possession ends.
+
+\begin{figure}[t]
+\centering
+\input{figures/leaf}
+\caption{Win probability of a team leading by 1--4 points. The leaf puts the
+jump between $+1$ and $+2$. Playing the opponent's drive out puts it between
+$+2$ and $+3$, where a field goal stops winning.}
+\label{fig:leaf}
+\end{figure}
+
+\subsection{Searching instead of solving}
+
+Monte Carlo tree search~\cite{kocsis2006} searches the full simulator from
+the states that occur, with no pre-solved tables. Because calls are
+simultaneous, each side ran an independent Exp3 bandit~\cite{auer2002}, so
+neither saw the other's sampled call. On 60 scenarios per quarter, with 512 simulations per decision, it
+lost to the NFL policy (0.475 in Q2, 0.440 in Q4). Choices differ by a few
+points, and Exp3's single-draw updates bury such gaps in chance noise. On a
+synthetic field-goal decision it picked the kick only 15--31\% of the time,
+against 75--98\% for UCB. A version that scored nodes by expected points and
+chose with UCB roughly tied the NFL policy and still lost to \half{} (0.465,
+0.435).
+
+\subsection{Maximizing points instead of wins}
+
+We reran the one-snap and possession solvers with expected points (EP) as the
+payoff, so they maximize expected points added (EPA). A state is worth the
+margin plus the possessing team's EP, which keeps the game zero-sum. In the
+100-scenario tournament the EPA possession solver gained the most net points
+against the NFL policy in Q4 ($+1.36$ per half), but the EPA coaches had the
+lowest Q4 scores among the table solvers. It outscored \half{} in Q4 by 1.08
+points per half and still lost, 0.474 [0.453, 0.493]. In earlier runs it
+knelt 0.06 times per Q4 team-half, against 0.71 for the WP possession solver,
+and drained the clock a third as often (Fig.~\ref{fig:epa}).
+
+\begin{figure}[t]
+\centering
+\input{figures/epa}
+\caption{Same solver, different payoff. Maximizing points uses fewer of the
+clock plays that protect a lead.}
+\label{fig:epa}
+\end{figure}
+
+\subsection{Trying to beat the equilibrium}
+
+\emph{Distrust Prevent.} On matched 2025 snaps, the equilibrium defense calls
+Prevent about 60\% of the time in Q2 and 68\% in Q4, against 3--6\% in NFL
+labels. Variants that drop Prevent, shrink its laws, or plan the offense as if
+it did not exist tied \half{} or lost slightly. With its fitted tables fixed, \half{} beat the NFL policy in all 16 posterior
+kernel draws. Re-solving on each draw gave Prevent shares from 12\% to 91\%
+(Fig.~\ref{fig:prevent}). In four checked kernels, reversing the solver's column order moved the share by at most
+1.24 percentage points. The share is a property of the fitted kernel and should
+not be read as advice.
+
+\begin{figure}[t]
+\centering
+\input{figures/prevent}
+\caption{Prevent across 16 posterior kernel draws. Its equilibrium share swings
+from 12\% to 91\%, always above the NFL labels, while its whole-half value to
+the defense stays small. Value is the starting defense's mean WP gain from allowing
+Prevent to both teams all half rather than to neither.}
+\label{fig:prevent}
+\end{figure}
+
+\emph{Exploit real coaches.} \coach{half\_exploit} keeps \half's values but
+plays the best pure response to the fitted NFL call mix at each snap. It
+scores slightly higher than \half{} against that policy (0.548 vs 0.543 in Q2,
+0.582 vs 0.580 in Q4) and ties \half{} head to head. It gives up the
+equilibrium's guarantee: an opponent that knows its rule can exploit it.
+
+\emph{Reinforcement learning.} Against a fixed opponent, the end of a half is a
+single-agent MDP over the full simulator, including the penalties and uncapped
+distances \half{} ignores. One step of approximate policy iteration (437{,}000
+games, 264{,}170 sampled action values, a bagged residual model over \half's
+plan) tied \half{} at every override threshold. Tuning offensive calls against
+the full simulator found no detectable gain.
+
+%======================================================================

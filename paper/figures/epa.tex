@@ -1,0 +1,13 @@
+\begin{tikzpicture}
+\begin{axis}[papr, width=0.93\columnwidth, height=35mm,
+    xbar=1pt, bar width=4.5pt, xmin=0, xmax=0.92,
+    symbolic y coords={two-point tries, timeouts, clock drains, kneels}, ytick=data,
+    xlabel={decisions per Q4 team-half}, xmajorgrids,
+    nodes near coords, nodes near coords style={font=\tiny, text=inkc, /pgf/number format/fixed, /pgf/number format/precision=2},
+    enlarge y limits=0.18, legend style={at={(0.5,1.03)}, anchor=south}, legend columns=2, legend cell align=left,
+    axis x line*=bottom, axis y line*=left, ]
+  \addplot[fill=offc, draw=none] coordinates {(0.71,kneels) (0.48,clock drains) (0.67,timeouts) (0.09,two-point tries)};
+  \addplot[fill=defc, draw=none] coordinates {(0.06,kneels) (0.16,clock drains) (0.78,timeouts) (0.29,two-point tries)};
+  \legend{WP possession solver\quad, EPA possession solver}
+\end{axis}
+\end{tikzpicture}

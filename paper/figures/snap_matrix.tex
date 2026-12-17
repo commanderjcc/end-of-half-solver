@@ -3,7 +3,7 @@
   % Column headers (defense).
   \foreach \c/\name in {0/Prevent, 1/Aggr., 2/Man, 3/Zone}
     \node[font=\tiny, text=defc!80!black] at (\c+0.5, 0.6) {\name};
-  \node[font=\scriptsize\bfseries, text=defc!80!black] at (2, 1.6) {defense calls (column player, min)};
+  \node[font=\scriptsize\bfseries, text=defc!80!black] at (2, 1.6) {Defense Calls (min)};
   % Scrimmage block.
   \foreach \r/\name in {0/Run, 1/Screen, 2/Short, 3/Deep} {
     \node[font=\tiny, text=offc!80!black, anchor=east] at (-0.05, -\r-0.5) {\name};
@@ -19,7 +19,7 @@
     \filldraw[fill=chc!10, draw=white, line width=1pt] (0, -\r-0.2) rectangle (4, -\r-1.2);
     \foreach \c in {0,...,3} \node[font=\tiny, text=chc!70!black] at (\c+0.5, -\r-0.7) {$\sym$};
   }
-  \node[font=\scriptsize\bfseries, text=offc!80!black, rotate=90] at (-1.35, -4.6) {offense calls (row player, max)};
+  \node[font=\scriptsize\bfseries, text=offc!80!black, rotate=90] at (-1.35, -4.6) {Offense Calls (max)};
   % Annotations.
   \draw[decorate, decoration={brace, amplitude=3pt}, inkc] (4.1, 0) -- (4.1, -4)
     node[midway, right=3pt, font=\tiny, align=left] {simultaneous\\$4{\times}4$ game,\\value $v_s$\\(Shapley--Snow)};

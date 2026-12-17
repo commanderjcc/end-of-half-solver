@@ -2,20 +2,34 @@
 \label{sec:solve}
 %======================================================================
 
-\textbf{Backward induction on the clock.} Every scrimmage play takes at
-least one second, so the clock orders the recursion. I plan on a one-second grid,
-splitting scrimmage-play and runoff durations between adjacent seconds to
-keep their means. Within a possession the margin is fixed and every score or change
-of possession ends it, so a possession's state is
-$(t, y, d, g, \tau_O, \tau_D)$. With distance capped at 20 yards, each table
-(one per margin, and in Q2 per second-half receiver) has
-$99\cdot4\cdot20\cdot16\approx127{,}000$ snap-value entries per second, from 2:00
-down to a terminal row at 0:00. Margins beyond $\pm16$ (Q4) or $\pm14$ (Q2) are
-planned at the cap. The planner samples nothing: it sums over the discretized play outcomes to
-get expected values. It also ignores penalties, which the full simulator used
-in the tournament includes.
+\subsection{Backward induction on the clock}
 
-\textbf{Matrix games at scale.} I solve the $4\times4$ scrimmage games in batches,
+Every scrimmage play takes at
+least one second, so we can use backwards induction and sums of expectations to solve for the value of each state in the game. The agents plan on a one-second grid. The clock grid runs from 2:00 down to a terminal
+row at 0:00, and distance is capped at 20 yards. Margins beyond $\pm14$ in Q2
+or $\pm16$ in Q4 are planned at the cap. Q2 tracks whether the current offense
+receives the second-half kickoff. Across both quarters, this table stores
+\[
+  \begin{aligned}
+  &\underbrace{121}_{\text{clock rows}}\cdot
+   \underbrace{99}_{\text{yard lines}}\cdot
+   \underbrace{4}_{\text{downs}}\cdot
+   \underbrace{20}_{\text{yards to go}}\cdot
+   \underbrace{4\cdot 4}_{\text{timeout pairs}}\\
+  &\quad\times\Bigl(
+   \underbrace{29\cdot2}_{\substack{\text{Q2 margins}\\\text{times receiver cases}}}
+   +\underbrace{33\cdot1}_{\substack{\text{Q4 margins}\\\text{times receiver cases}}}
+   \Bigr)\\
+  &=1{,}395{,}313{,}920\text{ snap-value entries.}
+  \end{aligned}
+\]
+At two bytes per value, the snap-value table occupies 2.79 GB.
+The planner does not sample. It sums over the discretized
+play outcomes to get expected values. It also ignores penalties.
+
+\subsection{Solving the matrix games}
+
+I solve the $4\times4$ scrimmage games in batches,
 after shifting each game's payoffs to be positive. By Shapley and
 Snow~\cite{shapleysnow1950}, the game then has an optimal pair given by a
 nonsingular square submatrix $K$, with shifted value
@@ -24,29 +38,12 @@ mixes in proportion to the column sums of $\operatorname{adj}K$, the defense
 to its row sums. For each table and clock second, I first check every game for a pure saddle
 point. For the rest I try the submatrix accepted for the same state one second
 closer to 0:00, then square submatrices in increasing size, and accept the
-first valid mixtures that pass both best-response checks. A linear program
-solves only the few games that numerical degeneracy leaves over.
-
-\textbf{From one possession to the whole half.} My first table solver,
-\coach{possession}, shrinks the problem the way the baseball paper's
-pseudo-full-game manager does. It solves only the current possession by
-backward induction. When the possession ends with time left, it reads the
-value from a learned win-probability ``leaf'' (log loss 0.409 in the last two
-minutes of halves in 2025, against 0.413 for nflverse), subject to a kneel-out
-floor (Section~\ref{sec:failures}).
-
-\half{} removes the leaf from Q4 entirely and keeps it in Q2 only as the
-halftime payoff. It solves all margins and both teams together, and values a
-possession end with time left by the next offense's solved first-down value.
-The next offense is usually the opponent, in which case the team that had the
-ball gets one minus that value (Fig.~\ref{fig:half}). A zero-second punt would
-make two tables at the same second depend on each other, so \half{} charges
-every punt at least one second.
+first valid mixtures that pass both best-response checks. I use a linear program solver for any remaining games. I named the strategy produced by this table \texttt{half}.
 
 \begin{figure}[t]
 \centering
 \input{figures/half_solver}
-\caption{How \half{} links the two teams' possession tables. If B takes over
+\caption{How \half{} calculates the two teams' possession tables. It sums the expected value of all possible outcomes. If B takes over
 with time left after the play and any kick, A's value is one minus B's
 solved first-down value at the new margin, which backward induction has already computed.}
 \label{fig:half}

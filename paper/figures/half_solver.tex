@@ -5,26 +5,29 @@
     \draw[#3!70!black, line width=0.4pt] (0,#1-3) rectangle (120,#1+3);
     \node[font=\tiny, anchor=east, align=right, text=#3!70!black] at (-1,#1) {#2};
   }
-  \lane{20}{A has the ball}{offc}
-  \lane{0}{B has the ball}{defc}
+  \lane{20}{A's table}{offc}
+  \lane{0}{B's table}{defc}
   \foreach \x/\t in {0/2:00, 30/1:30, 60/1:00, 90/0:30, 120/0:00}
     \node[font=\tiny, text=chc] at (\x,-6) {\t};
   % Terminal payoff.
   \draw[inkc, line width=1pt] (120,-3) -- (120,23);
-  \node[font=\tiny, align=left, text=inkc, anchor=west] at (122,10) {payoff\\at 0:00:\\Q4: 1, $\frac12$, 0\\Q2: half-\\time WP};
+  \node[font=\tiny, align=left, text=inkc, anchor=west] at (122,10) {Known \\ payoff};
   % Solve direction.
-  \draw[-{Stealth[length=3pt]}, chc, line width=0.6pt] (116,34) -- (76,34)
+  \draw[-{Stealth[length=3pt]}, chc, line width=0.6pt] (116,27) -- (76,27)
     node[midway, above, font=\tiny, text=inkc] {solve backward, one second at a time};
   % One snap of A's possession and its possession-ending transitions.
   \fill[offc] (40,20) circle (1.3);
-  \node[font=\tiny, anchor=west, text=inkc] at (42,24.5) {A snaps at 1:20};
-  \fill[defc] (41.5,0) circle (1.1);
+  \fill[offc] (56,20) circle (1.3);
+    \draw[arr, offc!70!black] (40.4,20) .. controls (48,21) .. (55.6,20);
+    \node[font=\tiny, text=inkc, anchor=north, align=left] at (48,21) {Deep};
+  % \node[font=\tiny, anchor=west, text=inkc] at (42,24.5) {A snaps at 1:20};
+  \fill[defc] (45.5,0) circle (1.1);
   \fill[defc] (52,0) circle (1.1);
   \draw[arr, offc!70!black] (40.4,19) .. controls (46,12) .. (51.6,1.2);
-  \node[font=\tiny, text=inkc, anchor=west, align=left] at (49,10) {TD, try and kickoff:\\B's 1st-down value at 1:08};
-  \draw[arr, offc!70!black] (39.6,19) .. controls (37,10) .. (41.2,1.2);
-  \node[font=\tiny, text=inkc, anchor=east] at (37,10) {punt (at least 1\,s)};
+  \node[font=\tiny, text=inkc, anchor=west, align=left] at (48,10) {Punt};
+  \draw[arr, offc!70!black] (39.6,19) .. controls (41,10) .. (45.2,1.2);
+  \node[font=\tiny, text=inkc, anchor=east] at (42,10) {Interception};
   % The leaf alternative.
-  \node[base, fill=white, draw=chc, dashed, font=\tiny] (leaf) at (16,33) {\coach{possession}: WP leaf with kneel-out floor};
-  \draw[arr, chc, dashed] (39,21.5) to[bend left=10] ([xshift=-5mm]leaf.south east);
+  % \node[base, fill=white, draw=chc, dashed, font=\tiny] (leaf) at (16,33) {\coach{possession}: WP leaf with kneel-out floor};
+  % \draw[arr, chc, dashed] (39,21.5) to[bend left=10] ([xshift=-5mm]leaf.south east);
 \end{tikzpicture}

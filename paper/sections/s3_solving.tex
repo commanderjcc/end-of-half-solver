@@ -22,8 +22,8 @@ mixes in proportion to the column sums of $\operatorname{adj}K$, the defense
 to its row sums. For each table and clock second, we check all games for pure saddle points first. For unresolved games we try the submatrix accepted for the same state one second closer to 0:00, then square submatrices in increasing size, accepting valid mixtures that pass both best-response checks. A linear program solves only games left
 over through numerical degeneracy.
 
-\textbf{From one possession to the whole half.} \coach{possession} follows the
-baseball paper's pseudo-full-game manager. It solves the current possession
+\textbf{From one possession to the whole half.} Like the baseball paper's
+pseudo-full-game manager, \coach{possession} reduces the planning problem. It solves the current possession
 by backward induction and values a possession end with time left by a
 learned win-probability ``leaf'' (log loss 0.409 in the last two minutes of halves
 in 2025, against 0.413 for nflverse), subject to a kneel-out floor

@@ -48,7 +48,7 @@ the states that occur, with no pre-solved tables. Because calls are
 simultaneous, each side ran an independent Exp3 bandit~\cite{auer2002}, so
 neither saw the other's sampled call. On 60 scenarios per quarter, with 512 simulations per decision, it
 lost to the NFL policy (0.475 in Q2, 0.440 in Q4). Choices differ by a few
-points, and Exp3's single-draw updates bury such gaps in chance noise. On a
+points, and Exp3's single-draw updates appeared too noisy to distinguish such gaps. On a
 synthetic field-goal decision it picked the kick only 15--31\% of the time,
 against 75--98\% for UCB. A version that scored nodes by expected points and
 chose with UCB roughly tied the NFL policy and still lost to \half{} (0.465,

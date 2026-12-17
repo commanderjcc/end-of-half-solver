@@ -79,9 +79,9 @@ kick. The other team usually gets the next possession, but a kicking-team
 recovery of an onside kick or a muffed punt gives the kicking team a new one. The fitted NFL policy
 has no two-point, spike or onside action.
 
-\textbf{Solution concept.} The result is a finite-horizon Shapley stochastic
-game~\cite{shapley1953}. With a public state and zero-sum payoffs it has a
-value. At each snap $v_s = \max_{p}\min_{q} p^\top M(s)\,q$, where $p$ and $q$
+\textbf{Solution concept.} The result is a finite-horizon version of Shapley's
+stochastic game~\cite{shapley1953}. Backward induction gives a value at each
+public state. At each snap $v_s = \max_{p}\min_{q} p^\top M(s)\,q$, where $p$ and $q$
 are the offense and defense mixtures and each entry of $M(s)$ averages the
 continuation values of the play's possible outcomes. Our equilibrium solvers (Section~\ref{sec:solve})
 play maximin strategies. In the planning game these secure at least the value in

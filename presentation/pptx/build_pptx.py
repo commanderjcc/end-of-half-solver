@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+from copy import deepcopy
 from pathlib import Path
 
 import matplotlib
@@ -19,10 +20,11 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import pymupdf
-from matplotlib.patches import Polygon, Rectangle
+from matplotlib.patches import Ellipse, Polygon, Rectangle
 from pptx import Presentation
 from pptx.dml.color import RGBColor
-from pptx.enum.shapes import MSO_SHAPE
+from pptx.enum.dml import MSO_LINE_DASH_STYLE
+from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
@@ -123,6 +125,7 @@ def title_background(path: Path) -> None:
         ax.plot([x, x], [0, h], color=line, lw=3.2 if x in (10, 110) else 2.0)
     _yard_numbers(ax, 0, 120, h * 0.12, 30, num, 120 / W, arrows=False)
     _yard_numbers(ax, 0, 120, h * 0.88, 30, num, 120 / W, flip=True, arrows=False)
+    ax.add_patch(Ellipse((60, h / 2), 74, 30, facecolor="#1B4A1E", edgecolor="white", lw=4, zorder=5))
     fig.savefig(path, dpi=200)
     plt.close(fig)
 
@@ -147,16 +150,23 @@ def _runs(p, spec, size, color, bold=False):
     """spec: str or list of str / (text, dict(b=, c=, mono=, i=, size=)) runs."""
     if isinstance(spec, (str, tuple)):
         spec = [spec]
+    previous_properties = None
     for item in spec:
         text, o = (item, {}) if isinstance(item, str) else item
-        r = p.add_run()
-        r.text = text
-        f = r.font
-        f.name = MONO if o.get("mono") else FONT
-        f.size = Pt(o.get("size", size))
-        f.bold = o.get("b", bold)
-        f.italic = o.get("i", False)
-        f.color.rgb = rgb(o.get("c", color))
+        for i, line in enumerate(text.split("\v")):
+            if i:
+                # PowerPoint uses the break's font when sizing the line it ends.
+                p._p.add_br().append(deepcopy(previous_properties))
+            if line or previous_properties is None:
+                r = p.add_run()
+                r.text = line
+                f = r.font
+                f.name = MONO if o.get("mono") else FONT
+                f.size = Pt(o.get("size", size))
+                f.bold = o.get("b", bold)
+                f.italic = o.get("i", False)
+                f.color.rgb = rgb(o.get("c", color))
+                previous_properties = r._r.get_or_add_rPr()
 
 
 def add_text(slide, x, y, w, h, paras, size=16, color=INK, bold=False, align=PP_ALIGN.LEFT,
@@ -252,9 +262,11 @@ class Deck:
         self.layout = self.prs.slide_layouts[6]
         self.n = 0
 
-    def slide(self, title, bg: Path, notes: str, number=True):
+    def slide(self, title, bg: Path, notes: str, number=True, hidden=False):
         s = self.prs.slides.add_slide(self.layout)
         self.n += 1
+        if hidden:
+            s._element.set("show", "0")
         add_pic(s, bg, 0, 0, W, H)
         if title is not None:
             add_rect(s, 0, 0, W, 0.9, DKGREEN)
@@ -281,15 +293,66 @@ def fine(s, x, y, w, text, h=0.3, size=12, color=MUTED, align=PP_ALIGN.LEFT):
     return add_text(s, x, y, w, h, [text], size=size, color=color, align=align)
 
 
+def half_planning_horizon(s):
+    take(s, [["Other solvers stop when a possession ends and guess. ", code("half"), " plays the next one out."]])
+    card(s, 0.6, 1.75, 12.1, 2.6, "How far each coach plans before it stops and scores the state")
+    fine(s, 2.9, 2.25, 0.8, "now", align=PP_ALIGN.CENTER)
+    fine(s, 9.4, 2.25, 1.6, "end of half", align=PP_ALIGN.CENTER)
+    boundary = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(10.2), Inches(2.57),
+                                      Inches(10.2), Inches(4.29))
+    boundary.line.color.rgb = rgb("9AA19B")
+    boundary.line.width = Pt(1.5)
+    boundary.line.dash_style = MSO_LINE_DASH_STYLE.DASH
+
+    offense, opponent = "2E6B33", "B9C2BA"
+    for y, label, spans in [
+        (2.62, "EPA one-snap", [(3.20, 0.75, "snap", offense)]),
+        (3.22, "WP possession", [(3.20, 2.60, "our possession", offense)]),
+        (3.82, [code("half")], [
+            (3.23, 2.54, "ours", offense), (5.83, 1.94, "theirs", opponent),
+            (7.83, 1.54, "ours", offense), (9.43, 0.74, "…", opponent),
+        ]),
+    ]:
+        add_text(s, 0.75, y, 2.35, 0.42, [label], size=15, bold=True,
+                 align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+        for x, w, text, fill in spans:
+            add_rect(s, x, y, w, 0.42, fill, MSO_SHAPE.ROUNDED_RECTANGLE)
+            add_text(s, x, y, w, 0.42, text, size=13, color=WHITE if fill == offense else INK,
+                     bold=True, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+
+    add_text(s, 4.03, 2.62, 8.52, 0.42, "margin + EP", size=14, bold=True, color=KERNTXT,
+             anchor=MSO_ANCHOR.MIDDLE, space=0)
+    add_text(s, 5.88, 3.22, 6.67, 0.42, "WP leaf guesses the rest", size=14, bold=True, color=KERNTXT,
+             anchor=MSO_ANCHOR.MIDDLE, space=0)
+    add_text(s, 10.28, 3.70, 2.27, 0.66, ["Q4: win, tie or loss", "Q2: halftime WP"],
+             size=12, bold=True, color=DKGREEN, anchor=MSO_ANCHOR.MIDDLE, space=0)
+
+    for x, title, paragraphs in [
+        (0.6, "One game per score", [
+            "Every margin within ±16 (Q4) or ±14 (Q2). Bigger margins are planned at the cap.",
+            "In Q2 it also tracks who receives the second-half kickoff.",
+        ]),
+        (4.7, "Solved backward by the second", [
+            "Every play takes at least a second, so the next snap and the opponent's next possession are already solved.",
+            "Possession ends are valued by play, not by the leaf.",
+        ]),
+        (8.8, "Plays the equilibrium", [
+            "Each snap is the 4×4 call game, solved exactly. Timeouts, tempo, tries and onside kicks use the same values.",
+            "It assumes nothing about its opponent.",
+        ]),
+    ]:
+        add_text(s, *card(s, x, 4.6, 3.9, 2.35, title), paragraphs, size=15, space=6)
+
+
 # ------------------------------------------------------------------ deck
 def build() -> Path:
     g = tikz_pngs()
     fig = {n: figure_png(n) for n in ("label_sources", "recovery_slopes", "easy_scorecard",
                                       "prevent_usage", "drill_q4_offense")}
-    n_content = 24  # slides 2..25, slide 25 is the backup
-    first, last = 20.0, 106.0  # field centre: own 10 to the far end zone on slide 24
+    n_backgrounds = 24  # the reordered and new slides reuse the original field positions
+    first, last = 20.0, 106.0  # field centre: own 10 to the far end zone
     bgs = []
-    for k in range(n_content):
+    for k in range(n_backgrounds):
         c = min(last, first + (last - first) * k / 22)
         p = BUILD / f"bg{k + 2:02d}.png"
         field_background(c, p)
@@ -298,51 +361,45 @@ def build() -> Path:
     title_background(tbg)
     bg = iter(bgs)
     d = Deck()
-    legend = "Score averages both seats. Q2 uses halftime win probability. Q4 scores win, tie and loss as 1, ½ and 0. Bars show 95% CIs."
 
     # 1 title
     s = d.slide(None, tbg, NOTES[1], number=False)
-    add_text(s, 2.2, 2.75, 8.93, 1.0, ["The Last Two Minutes"], size=50, color=WHITE, bold=True,
+    add_text(s, 2.2, 2.891, 8.93, 1.0, ["The Last Two Minutes"], size=50, color=WHITE, bold=True,
              align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
     add_text(s, 2.2, 3.72, 8.93, 0.5, ["as a game between two head coaches"], size=22,
              color="D3E3D2", align=PP_ALIGN.CENTER)
-    add_text(s, 2.2, 4.28, 8.93, 0.4, ["Josh Christensen    December 11, 2026"], size=15,
+    add_text(s, 2.2, 4.28, 8.93, 0.333, ["Josh Christensen    December 10, 2026"], size=15,
              color="B9D1B7", align=PP_ALIGN.CENTER)
 
     # 2 baseball
-    s = d.slide("The Idea Comes From Baseball", next(bg), NOTES[2])
-    cx, cy, cw, ch = card(s, 0.7, 1.25, 5.3, 5.5)
-    pic_fit(s, g[0], cx, cy, cw, ch)
-    add_text(s, 6.5, 1.6, 6.2, 1.4, ["Managers play a stochastic zero-sum game. Batter, pitcher, then chance."],
-             size=24, color=WHITE)
-    cx, cy, cw, ch = card(s, 6.5, 3.4, 6.1, 1.9)
-    add_text(s, cx, cy, cw, ch, [
-        ["Melville, Mott, Archibald, Grimsman. ", ("An Extensive Investigation of Strategies in Baseball", {"i": True}), ". MIT Sloan SSAC 2025."],
-        ["Mott, Bradshaw, Grimsman, Archibald. ", ("Increasingly Complex Matchup Models", {"i": True}), ". arXiv:2511.17733."],
-    ], size=14, space=8)
+    s = d.slide("Inspirations", next(bg), NOTES[2])
+    card(s, 4.05, 1.257, 5.3, 5.5)
+    add_pic(s, g[0], 4.1665, 1.717, w=5.0)
 
     # 3 problem
     s = d.slide("The End-of-Half Game", next(bg), NOTES[3])
     cx, cy, cw, ch = card(s, 0.6, 1.25, 3.9, 4.45, "Setup")
     add_text(s, cx, cy, cw, ch, [
-        [("State", {"b": True})], "clock, margin, yard line, down and distance, timeouts and, in Q2, the second-half kickoff receiver",
-        [("Payoff", {"b": True})], "Q4: win 1, tie ½, loss 0", "Q2: win probability at halftime",
-        [("Scope", {"b": True})], "first snap with 2:00 or less left",
+        [("Players", {"b": True}), "\v  - Home team (random if neutral site)\v  - Away team"],
+        [("State", {"b": True})],
+        "  - clock\v  - score margin\v  - field position\v  - down and distance\v  - timeouts remaining",
+        [("Payoffs", {"b": True})],
+        "  - Zero-sum\vQ4: win = 1, tie = 0.5, loss = 0",
+        "Q2: weighted by win probability",
     ], size=15)
-    cx, cy, cw, ch = card(s, 4.8, 1.25, 7.9, 1.75, "Every snap, both coaches call at once")
+    cx, cy, cw, ch = card(s, 4.8, 1.25, 7.9, 1.75, "Every snap, both coaches call")
     add_text(s, cx, cy, 1.1, ch, [[("Offense", {"b": True})], " ", [("Defense", {"b": True})]], size=16, space=2)
     add_text(s, cx + 1.1, cy, cw - 1.1, ch, [
-        "run · screen · short · deep",
-        [("or kneel, spike, FG, punt", {"c": MUTED})],
-        "Prevent · aggressive · man · zone",
+        ["Run, screen, short, deep, ", ("(or kneel, spike, FG, punt)", {"c": MUTED})],
+        "\vPrevent, aggressive, man, zone",
     ], size=16, space=2)
-    cx, cy, cw, ch = card(s, 4.8, 3.2, 7.9, 1.15, "Every running-clock dead ball")
-    add_text(s, cx, cy, cw, ch, ["timeout? then tempo: hurry · normal · drain"], size=16)
-    cx, cy, cw, ch = card(s, 4.8, 4.55, 7.9, 1.15, "After a touchdown and at a kickoff")
-    add_text(s, cx, cy, cw, ch, ["try: extra point or two          kick: deep or onside"], size=16)
+    cx, cy, cw, _ = card(s, 4.8, 3.2, 7.9, 1.15, "Every running-clock dead ball")
+    add_text(s, cx, cy + 0.10, cw, 0.35, "Do you take a timeout? Or run hurry-up, normal, or drain", size=16)
+    cx, cy, cw, _ = card(s, 4.8, 4.55, 7.9, 1.15, "Kicking")
+    add_text(s, cx, cy + 0.09, cw, 0.35, "Kick the extra point or go for two? Standard kickoff or onside?", size=16)
 
     # 4 pipeline
-    s = d.slide("A Learned Transition Model", next(bg), NOTES[4])
+    s = d.slide("Transition Model", next(bg), NOTES[4])
     cx, cy, cw, ch = card(s, 0.6, 1.4, 12.1, 4.4)
     pic_fit(s, g[1], cx, cy + 0.1, cw, 3.3)
     add_text(s, cx, cy + 3.5, cw, 0.5, [[("Blue", {"b": True, "c": BLUE}), ": rules and simple fitted models.   ",
@@ -350,7 +407,7 @@ def build() -> Path:
              size=20, align=PP_ALIGN.CENTER)
 
     # 5 data
-    s = d.slide("Defense Calls Are Mostly Inferred", next(bg), NOTES[5])
+    s = d.slide("Inferred Calls", next(bg), NOTES[5])
     cx, cy, cw, ch = card(s, 0.6, 1.25, 7.3, 5.5)
     pic_fit(s, fig["label_sources"], cx, cy, cw, ch)
     add_text(s, 8.3, 1.6, 4.5, 4.0, [
@@ -358,17 +415,16 @@ def build() -> Path:
         "Offense calls are easy to label.",
         ["Missing calls stay ", ("soft probabilities", {"b": True}), "."],
     ], size=22, color=WHITE, space=18)
-    fine(s, 8.3, 5.2, 4.5, "Fit 2022 to 2023 · validate 2024 · test 2025", size=15, color="C9DCC8")
+    fine(s, 8.3, 5.2, 4.5, "Fit 2022 to 2023, validate 2024, test 2025", h=0.333, size=15, color="C9DCC8")
 
     # 6 kernel
-    s = d.slide("Sparse Matchups Share Information", next(bg), NOTES[6])
-    cx, cy, cw, ch = card(s, 0.6, 1.3, 12.1, 3.9)
-    pic_fit(s, g[2], cx, cy, cw, ch)
+    s = d.slide("Model Architecture", next(bg), NOTES[6])
+    card(s, 0.6, 1.3, 12.1, 3.9)
+    add_pic(s, g[2], 0.808, 1.456, w=11.684, h=3.588)
     take(s, "A hierarchical Bayesian ANOVA lets sparse call pairs borrow strength.", y=5.4)
 
     # 7 accuracy
     s = d.slide("Defense Labels Add Little", next(bg), NOTES[7])
-    take(s, "Offense calls carry the signal, but pass-depth labels use play outcomes.")
     cx, cy, cw, ch = card(s, 0.6, 1.85, 6.2, 3.2, "Log score, nats per snap (higher is better)")
     table(s, cx, cy + 0.1, cw, [
         ["", "2024", "2025"],
@@ -382,7 +438,7 @@ def build() -> Path:
     pic_fit(s, fig["recovery_slopes"], cx, cy, cw, ch)
 
     # 8 calibration
-    s = d.slide("Components Match Held-Out Rates", next(bg), NOTES[8])
+    s = d.slide("Components Match Held-Out Rates", next(bg), NOTES[8], hidden=True)
     cx, cy, cw, ch = card(s, 0.6, 1.25, 8.2, 5.5)
     pic_fit(s, fig["easy_scorecard"], cx, cy, cw, ch)
     cx, cy, cw, ch = card(s, 9.1, 1.25, 3.6, 1.9, "Between-play clock")
@@ -390,22 +446,20 @@ def build() -> Path:
                                  [("vs 6.08 s for a 30-second placeholder", {"size": 14})]], size=20)
 
     # 9 simultaneous
-    s = d.slide("Football Calls Are Simultaneous", next(bg), NOTES[9])
-    cx, cy, cw, ch = card(s, 0.6, 1.25, 12.1, 4.1)
-    pic_fit(s, g[3], cx, cy, cw, ch)
-    take(s, "Exact 4×4 scrimmage game. Separate options for kneels, spikes, field goals and punts.", y=5.5)
+    s = d.slide("Football is not Baseball", next(bg), NOTES[9])
+    card(s, 1.833, 1.175, 9.699, 5.031)
+    add_pic(s, g[3], 1.980, 1.325, w=9.373, h=4.850)
 
     # 10 size
-    s = d.slide("The Clock Multiplies Football States", next(bg), NOTES[10])
-    cx, cy, cw, ch = card(s, 0.6, 1.3, 12.1, 3.95)
+    s = d.slide("Football has a lot of States", next(bg), NOTES[10])
+    cx, cy, cw, ch = card(s, 0.6, 1.3, 12.1, 3.159)
     table(s, cx, cy, cw, [
         ["Baseball", "Football end of half"],
-        ["discrete plate appearances", "continuous clock, so a 1-second grid"],
+        ["discrete plate appearances", "continuous clock"],
         ["3 outs end a half-inning", "TD and try, FG, punt, turnover, kickoff or time"],
         ["substitutions, walks", "tempo and timeouts at running-clock dead balls, spikes, kneels, onside kicks, two-point tries"],
-        ["win or loss", "Q4 tie = ½, Q2 needs a halftime win-probability value"],
     ], [3.6, 8.2], size=17, row_h=0.72, align=["l", "l"])
-    take(s, "One possession table: 127k states × 121 clock values (0:00 to 2:00).", y=5.6)
+    take(s, "One possession table: 127k states × 121 clock values", y=4.559)
 
     # 11 coaches (new)
     s = d.slide("The Coaches We Tested", next(bg), NOTES[11])
@@ -415,13 +469,13 @@ def build() -> Path:
     table(s, cx, cy, cw, [
         ["Coach", "Plans over", "Maximizes", "Scores the cutoff with"],
         ["empirical", "none: fitted NFL call frequencies", "n/a", "none"],
+        ["EPA one-snap", "the next snap", "EP", "margin + EP at next snap"],
         ["WP possession", "one possession", "WP", "WP leaf + kneel-out floor"],
         ["EPA possession", "one possession", "EP", "margin + EP at possession end"],
-        ["EPA one-snap", "the next snap", "EP", "margin + EP at next snap"],
         ["MCTS, rollouts", "tree search in the simulator", "WP", "rollouts, then WP leaf"],
         ["MCTS-EPA", "tree search in the simulator", "EP", "margin + EP at new nodes"],
         [[code("half")], "the whole half, both teams", "WP", "Q4 result, Q2 halftime WP"],
-        [[code("half_exploit")], hp(", best reply to NFL calls"), "WP", list(asis)],
+        [[code("half_exploit")], hp(", best response to NFL calls"), "WP", list(asis)],
         ["no Prevent", hp(", planned without Prevent"), "WP", list(asis)],
         [[code("half_shrunk")], hp(", Prevent's laws shrunk"), "WP", list(asis)],
         [[code("half_robust")], hp(", offense ignores Prevent"), "WP", list(asis)],
@@ -432,26 +486,26 @@ def build() -> Path:
          "WP = win probability. EP = expected points. The cutoff is where planning stops and the state is scored.",
          size=12)
 
-    # 12 backward
-    s = d.slide("Solve Backward in Time", next(bg), NOTES[12])
-    cx, cy, cw, ch = card(s, 0.6, 1.25, 12.1, 3.0)
-    pic_fit(s, g[4], cx, cy, cw, ch)
-    cx, cy, cw, ch = card(s, 0.6, 4.5, 5.9, 1.9, "Within a snap")
-    add_text(s, cx, cy, cw, ch, ["Integrate the yardage, turnover, out-of-bounds and clock laws exactly. No sampling."], size=16)
-    cx, cy, cw, ch = card(s, 6.8, 4.5, 5.9, 1.9, "At a possession end")
-    add_text(s, cx, cy, cw, ch, [["Score it with a learned win-probability ", ("leaf", {"i": True}),
-                                  ", or play out the opponent's possession (", code("half"), ")."]], size=16)
+    # Keep the original field artwork for reordered slides.
+    backward_bg, lookahead_bg, leaf_bg, mcts_bg = (next(bg) for _ in range(4))
+
+    # 12 MCTS
+    s = d.slide("Tree Search Fell Short", mcts_bg, NOTES[15])
+    take(s, [["Rollouts lost both. MCTS-EPA: no clear score gap vs NFL policy, a loss to ",
+                                           code("half"), "."]])
+    cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 4.6)
+    pic_fit(s, g[6], cx, cy, cw, 3.65)
+    fine(s, cx, cy + 3.8, cw, "Final tournament, 60 scenarios × 2 reps per quarter. Arrow: CI runs below the axis.")
 
     # 13 possession vs empirical
-    s = d.slide("Lookahead Beats NFL Habits", next(bg), NOTES[13])
-    take(s, "Solving one possession beats the fitted NFL policy in simulation.")
+    s = d.slide("Lookahead Beats NFL Habits", lookahead_bg, NOTES[13])
+    take(s, "Solving one possession beats the default NFL distribution in simulation.")
     cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 3.4)
     pic_fit(s, g[5], cx, cy, cw, 2.4)
-    fine(s, cx, cy + 2.5, cw, legend)
     fine(s, cx, cy + 2.8, cw, "Large run: all 433 eligible 2024 starts × 24 reps.")
 
     # 14 leaf
-    s = d.slide("The Leaf Misprices Close Leads", next(bg), NOTES[14])
+    s = d.slide("The Leaf Misprices Close Leads", leaf_bg, NOTES[14])
     take(s, "A field goal beats a 2-point lead. The leaf still prices +2 almost like +3.")
     cx, cy, cw, ch = card(s, 0.6, 1.85, 7.0, 2.6, "Their ball at own 35, 1:00 left, 2 timeouts each")
     table(s, cx, cy + 0.1, cw, [
@@ -464,15 +518,16 @@ def build() -> Path:
     add_text(s, cx, cy, cw, ch, [["The leaf never reaches 0 or 1. Even with the kneel-out floor, the leaf-based solver gave the trailing team up to ",
                                   ("20%", {"b": True}), " against an opponent who could kneel."]], size=16)
 
-    # 15 MCTS
-    s = d.slide("Tree Search Fell Short", next(bg), NOTES[15])
-    take(s, [["Rollouts lost both. MCTS-EPA: no clear score gap vs NFL policy, a loss to ",
-                                           code("half"), "."]])
-    cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 4.6)
-    pic_fit(s, g[6], cx, cy, cw, 3.65)
-    fine(s, cx, cy + 3.8, cw, "Final tournament, 60 scenarios × 2 reps per quarter. Arrow: CI runs below the axis.")
+    # 15 backward
+    s = d.slide("Solve Backward in Time", backward_bg, NOTES[12])
+    card(s, 0.6, 1.25, 12.1, 4.45)
+    add_pic(s, g[4], 0.938, 1.604, w=11.295, h=3.741)
 
-    # 16 EPA
+    # 16 half's planning horizon
+    s = d.slide([code("half"), " Plays Out Every Possession"], backward_bg, HALF_NOTES, number=False)
+    half_planning_horizon(s)
+
+    # 17 EPA
     s = d.slide("Expected Points Cost Q4 Wins", next(bg), NOTES[16])
     take(s, "Most Q4 points, but few kneels or clock drains with a lead.")
     cx, cy, cw, ch = card(s, 0.6, 1.85, 7.9, 3.25, "vs empirical")
@@ -489,7 +544,7 @@ def build() -> Path:
                                  "while gaining 1.08 points per half.",
                                  [("Final tournament", {"size": 12, "c": MUTED})]], size=16)
 
-    # 17 half
+    # 18 half
     s = d.slide([code("half"), " Holds Up Head to Head"], next(bg), NOTES[17])
     take(s, [["No tested coach clearly beats ", code("half"), " head to head."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 5.0)
@@ -498,8 +553,8 @@ def build() -> Path:
     fine(s, cx, cy + 4.08, cw, ["Large run: all 433 eligible 2024 starts × 24 reps. Final: 100 × 4 (MCTS 60 × 2). Both: vs empirical large, vs ", code("half"), " final."], size=12)
     fine(s, cx, cy + 4.36, cw, ["The edge over the NFL policy held in all 16 posterior kernel draws."], size=12, color=KERNTXT)
 
-    # 18 half vs possession
-    s = d.slide(["How ", code("half"), " and WP Possession Differ"], next(bg), NOTES[18])
+    # 19 half vs possession
+    s = d.slide(["How ", code("half"), " and WP Possession Differ"], next(bg), NOTES[18], hidden=True)
     take(s, [["First Q4 offense calls seldom differ. In a separate Q4 sample, ",
                                         code("half"), " edged WP possession."]])
     cx, _, cw, _ = card(s, 0.6, 2.2, 5.9, 3.1, "Offense mix differs, 2024 draw")
@@ -531,7 +586,7 @@ def build() -> Path:
          "Separate sample: 254 of 807 Q4 scenarios, 2022 to 2025 pools, 12 reps, both seats, 6,096 games",
          h=0.55, size=13, align=PP_ALIGN.CENTER)
 
-    # 19 beat half
+    # 20 beat half
     s = d.slide(["Trying to Beat ", code("half")], next(bg), NOTES[19])
     take(s, [["Exploiting NFL habits gains a little. No variant clearly beats ", code("half"), " head to head."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 4.1)
@@ -543,7 +598,7 @@ def build() -> Path:
         [("Large run: all 433 eligible 2024 starts × 24 reps, same seeds for every coach.", {"size": 12, "c": MUTED})],
     ], size=15, space=3)
 
-    # 20 drill
+    # 21 drill
     s = d.slide("Down 3 Throws Short, Then Deep", next(bg), NOTES[20])
     take(s, [["Q4, 1st and 10 at own 25, offense 2, defense 3 timeouts. ", code("half"),
                                        "'s first call:"]])
@@ -552,8 +607,8 @@ def build() -> Path:
     add_text(s, cx, cy + 3.65, cw, 0.45, [["Every call is pure. Down 3 from 2:00, the drill is worth ",
                                            ("31.1%", {"b": True}), " to the offense."]], size=17, align=PP_ALIGN.CENTER)
 
-    # 21 prevent
-    s = d.slide("Prevent Is Worth Little", next(bg), NOTES[21])
+    # 22 prevent
+    s = d.slide("Prevent Is Worth Little", next(bg), NOTES[21], hidden=True)
     take(s, "Above NFL usage in every kernel draw, but the share itself is poorly pinned down.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 3.05)
     pic_fit(s, g[10], cx, cy, cw, ch)
@@ -566,8 +621,8 @@ def build() -> Path:
                                  [("Q4 labels need a lead and 25+ yards.", {"size": 12, "c": MUTED})]],
              size=16, space=4)
 
-    # 22 passing
-    s = d.slide("Deep Passes Trade Sacks for Gains", next(bg), NOTES[22])
+    # 23 passing
+    s = d.slide("Deep Passes Trade Sacks for Gains", next(bg), NOTES[22], hidden=True)
     take(s, "Versus short passes, deep risks 15% sacks for nearly 3× the gains of 20+ yards.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 7.0, 4.95, "Fitted kernel vs Prevent, 1st and 10, own 25")
     table(s, cx, cy + 0.05, cw, [
@@ -586,7 +641,7 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 7.9, 3.85, 4.8, 1.85, "Q4, down 9+")
     add_text(s, cx, cy, cw, ch, [[code("half"), " throws deep on ", ("88%", {"b": True}), " of snaps. NFL labels: 31%."]], size=16)
 
-    # 23 real games
+    # 24 real games
     s = d.slide("A First Check on Real Games", next(bg), NOTES[23])
     take(s, [["Real calls that give up WP against ", code("half"), " go worse by nflverse's WP model."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 7.4, 4.95, "nflverse WP change by regret, 20,521 real snaps")
@@ -599,7 +654,7 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 8.3, 5.2, 4.4, 1.55, "Run vs pass: weak")
     add_text(s, cx, cy, cw, ch, [["explicit labels: ", ("−0.08", {"b": True}), " [−0.23, +0.08]"]], size=16)
 
-    # 24 takeaways
+    # 25 takeaways
     s = d.slide("Model the Late Clock", next(bg), NOTES[24])
     cx, cy, cw, ch = card(s, 0.6, 1.3, 12.1, 3.0)
     table(s, cx, cy, cw, [
@@ -610,7 +665,7 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 0.6, 4.6, 12.1, 1.4, "Next: a clock-aware kernel")
     add_text(s, cx, cy, cw, ch, ["The kernel never sees the clock and misses 2 to 4 pp of incompletions in the last two minutes."], size=17)
 
-    # 25 backup
+    # 26 backup
     s = d.slide("WP Possession Drill (Backup)", next(bg), NOTES[25])
     cx, cy, cw, ch = card(s, 0.6, 1.25, 7.6, 5.5)
     pic_fit(s, fig["drill_q4_offense"], cx, cy, cw, ch)
@@ -624,6 +679,23 @@ def build() -> Path:
     out = PRES / "main.pptx"
     d.prs.save(out)
     return out
+
+
+HALF_NOTES = (
+    "half is the coach the rest of the talk is about. The other solvers plan one possession and then ask the "
+    "win-probability model who is ahead. half never asks. When a possession ends it plays the opponent's "
+    "possession out, then ours again, all the way to the end of the half.\n\n"
+    "How: one possession game for every score margin, plus or minus 16 in Q4 and 14 in Q2, with larger margins "
+    "planned at the cap. In Q2 each table also knows who receives the second-half kickoff. All of them are "
+    "solved together, backward one clock second at a time. A play takes at least one second, so when we solve "
+    "second t, everything a snap can lead to is already known: the next snap, or the opponent's first down "
+    "after a punt, turnover, kickoff or score.\n"
+    "Each snap is the 4 by 4 call game, solved exactly, plus kneel, spike, field goal and punt. Timeouts, tempo, "
+    "extra point or two and onside kicks are chosen from the same values. In Q4 the half ends in a win, tie or "
+    "loss. In Q2 the only learned value left is halftime win probability, which prices the second-half kickoff.\n"
+    "To play, half looks up the table for its margin and draws a call from the equilibrium mix. It assumes "
+    "nothing about its opponent, so no opponent can do better against it than the game's value."
+)
 
 
 NOTES = {

@@ -2,15 +2,15 @@
 \label{sec:sim}
 %======================================================================
 
-The chance player is \emph{football-mdp}, a play-by-play transition model I
-built separately. Given the state and both calls, it returns a distribution
+I use a play-by-play transition model I
+built for Dr. Warnick's CS 580 TPM class. Given the state and both calls, it returns a distribution
 over the next state and the time used, $P(s_{t+1}, \Delta t \mid s_t, o, d)$.
 Fig.~\ref{fig:transition} shows one scrimmage transition. A pre-snap foul can
-replace the play. Otherwise the scrimmage \emph{kernel} draws the play's
+replace the play. Otherwise, the scrimmage \emph{kernel} draws the play's
 result, a live-ball foul may follow, a rules engine administers penalties,
 downs, scores and changes of possession, and a clock model runs time off
 before the next snap. Every stage except the kernel is a rule or a simple
-fitted model; only the kernel sees the defense call.
+fitted model.
 
 \begin{figure}[t]
 \centering
@@ -24,7 +24,7 @@ line scores.}
 
 \subsection{Data and call labels}
 
-The data are nflverse play-by-play: 172{,}696 snaps from 1{,}424 games,
+The data come from nflverse's play-by-play data: 172{,}696 snaps from 1{,}424 games,
 2021--2025. I fit on 2022--2023, validate on 2024 and test on 2025. The kernel
 needs both teams' calls, which play-by-play does not record
 (Fig.~\ref{fig:labels}). FTN
@@ -34,9 +34,9 @@ and a first-read depth model fill the gap; the depth model uses realized
 timing, so short versus deep is partly an after-the-fact label. The defense
 call is almost never observed. A three-class imputer assigns aggressive,
 balanced man and balanced zone from personnel, formation and coverage. Prevent
-comes from a rule on late-half context and alignment: it requires at least 35
+comes from a rule that requires at least 35
 yards to goal in Q2, or a defensive lead and at least 25 yards to goal in Q4.
-On 40 plays I selected and checked on film, the rule had 82\% precision and
+On 40 plays I selected and checked on film, the prevent rule had 82\% precision and
 74\% recall.
 
 \begin{figure}[t]
@@ -44,7 +44,7 @@ On 40 plays I selected and checked on film, the rule had 82\% precision and
 \includegraphics[width=0.72\columnwidth]{../presentation/figures/label_sources.pdf}
 \caption{Where each snap's call label comes from. Offense calls are mostly
 observed, charted or measured. Nearly every defense call is inferred; only
-2022 has charted coverage, and the Prevent rule labels a thin top slice.}
+2022 has charted coverage, and the Prevent rule labels a thin slice.}
 \label{fig:labels}
 \end{figure}
 
@@ -56,12 +56,10 @@ might have been.
 \subsection{The scrimmage kernel}
 
 The kernel conditions only on the two calls and one of seven field-position
-bands. Down, distance, score and clock matter only through the calls the
-coaches choose. A play first draws one
+bands. Down, distance, score and clock are specifically left out, so that the coaching strategies can decide when and how to play strategically. A play first draws one
 of five results: an ordinary play, an incompletion, a sack, an interception or
 a lost fumble. It then draws a gain from 17 yardage bins spanning $-99$ to
-$+99$, and a gain that reaches the goal line scores; the touchdown tail is
-censored at the goal line rather than modeled as a separate event.
+$+99$, and if that gain that reaches the goal line, it scores.
 
 Each logit is a hierarchical ANOVA over offense call $o$, defense call $d$
 and field band $f$,
@@ -70,8 +68,7 @@ and field band $f$,
 \end{equation}
 with a HalfNormal(1) prior on the spread of each effect family. Partial pooling
 lets a sparse call pair borrow strength from its main effects, so an empty
-cell shrinks toward what the two calls predict separately. That shrinkage is
-regularization, not evidence. I fit the model with the No-U-Turn Sampler
+cell shrinks toward what the two calls predict separately. I fit the model with the No-U-Turn Sampler
 in NumPyro (four chains of 1{,}000 draws, no divergences).
 Section~\ref{sec:failures} re-solves the game on individual posterior draws.
 
@@ -81,56 +78,53 @@ Field-goal success is logistic in
 distance. Punts draw from a historical donor law of 8{,}261 punts. Kickoffs
 follow the 2025 dynamic-kickoff rules, including onside kicks, and tries use
 Beta-Binomial conversion rates (95.0\% for the extra point and 47.9\% for two
-points). Penalties are staged: a pre-snap foul with a home/away rate, then a
-live-ball foul whose rate depends on the offense call, then administration.
+points). Penalties are separated into pre-snap fouls that are primarily predicted with a home/away rate. Live-ball foul rate depend on the offense call.
 The between-play clock draws the runoff to the next snap given the offense's
 tempo and how the clock restarts. On all 2025 running- and
 ready-restart snaps its continuous ranked probability score is 2.92\,s,
 against 6.08\,s for a flat 30-second placeholder.
 
-\subsection{How well it fits}
+% \subsection{How well it fits}
 
-Each component matches its held-out rates (Fig.~\ref{fig:scorecard}). The
-kernel's main miss is the clock. It never sees the time remaining, so in the
-last two minutes of either half it predicts 2--4 percentage points too few
-incompletions and, in Q2, too few plays ending out of bounds
-(Fig.~\ref{fig:endhalf}). The real clock
-stops more often than the simulated one, so a simulated hurry-up offense
-loses slightly too much time between snaps.
+% Each component matches its held-out rates (Fig.~\ref{fig:scorecard}). The
+% kernel's main miss is the clock. It never sees the time remaining, so in the
+% last two minutes of either half it predicts 2--4 percentage points too few
+% incompletions and, in Q2, too few plays ending out of bounds
+% (Fig.~\ref{fig:endhalf}). The real clock
+% stops more often than the simulated one, so a simulated hurry-up offense
+% loses slightly too much time between snaps.
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.62\columnwidth]{../presentation/figures/easy_scorecard.pdf}
-\caption{Simulator components against held-out rates (2025; field goals
-2024), log scale. Kicks and tries in blue, penalty flags in green, the
-scrimmage kernel in orange.}
-\label{fig:scorecard}
-\end{figure}
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=0.62\columnwidth]{../presentation/figures/easy_scorecard.pdf}
+% \caption{Simulator components against held-out rates (2025; field goals
+% 2024), log scale. Kicks and tries in blue, penalty flags in green, the
+% scrimmage kernel in orange.}
+% \label{fig:scorecard}
+% \end{figure}
 
-\begin{figure}[t]
-\centering
-\includegraphics[width=0.8\columnwidth]{../presentation/figures/end_of_half.pdf}
-\caption{Observed minus predicted rates, with 95\% intervals. The kernel does
-not see the clock, so it predicts too few incompletions in the last two
-minutes and, in Q2, too few out-of-bounds plays.}
-\label{fig:endhalf}
-\end{figure}
+% \begin{figure}[t]
+% \centering
+% \includegraphics[width=0.8\columnwidth]{../presentation/figures/end_of_half.pdf}
+% \caption{Observed minus predicted rates, with 95\% intervals. The kernel does
+% not see the clock, so it predicts too few incompletions in the last two
+% minutes and, in Q2, too few out-of-bounds plays.}
+% \label{fig:endhalf}
+% \end{figure}
 
 
-\subsection{The weakest input: the defense call}
+\subsection{Modeling Concerns}
 
 The defense call is the kernel's weakest input. Adding the offense call to a
 field-position-only kernel raises the held-out log score from $-2.613$ to
 $-2.321$ nats per snap on 34{,}242 snaps from 2024 (and by a similar 0.26 on
-33{,}873 from 2025), though pass-depth labels taken after the play flatter
-it. Adding the defense labels gains only 0.004 (0.005 in 2025). That small
-gain describes the inferred labels, not the true effect of defensive calls.
+33{,}873 from 2025). 
 When I planted known defense effects in simulated data and refit from soft
 labels, the labels recovered only 53--76\% of each effect
-(Fig.~\ref{fig:recovery}), so any defense effect the kernel reports is
-attenuated toward zero.
+(Fig.~\ref{fig:recovery}), so the defense's effect is
+attenuated towards the mean.
 
-\begin{figure}[t]
+\begin{figure}[h]
 \centering
 \includegraphics[width=0.68\columnwidth]{../presentation/figures/recovery_slopes.pdf}
 \caption{Planted defense effects recovered after refitting, as a fraction of
@@ -139,16 +133,15 @@ blue is the recovery predicted in advance.}
 \label{fig:recovery}
 \end{figure}
 
-Prevent, the late-half call, is thinnest of all: 0.83\% of weighted
-training snaps (579 of 69{,}545), with 14 of its 28 offense-by-field-band
+Prevent defense is the most problematic. Identifying it is subjective and usually based on situation and defender depth which isn't captured by traditional personnel and alignment data. In the dataset, only 0.83\% of weighted
+training snaps (579 of 69{,}545) are labeled as prevent, which results in 14 of 28 offense-by-field-band
 cells empty. Table~\ref{tab:prevent} shows what the fitted kernel predicts
 against it at first-and-10 from the own 25. Short and deep passes gain about
 the same yards, but deep nearly triples the chance of a 20-yard gain and
-raises the sack rate from 0.8\% to 15.4\%. The screen column rests on 13
-weighted training snaps. Several results below depend on how the kernel treats Prevent, so I
+raises the sack rate from 0.8\% to 15.4\%. Several results below depend on how the kernel treats Prevent, so I
 return to it in Section~\ref{sec:failures}.
 
-\begin{table}[t]
+\begin{table}[h]
 \centering
 \caption{Fitted kernel against Prevent, 1st and 10 at the own 25}
 \label{tab:prevent}

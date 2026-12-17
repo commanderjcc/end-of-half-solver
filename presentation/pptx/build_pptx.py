@@ -278,9 +278,9 @@ class Deck:
         return s
 
 
-def take(s, text, y=1.1):
+def take(s, text, y=1.1, h=0.5):
     """Bold white takeaway aligned with the content cards."""
-    return add_text(s, 0.6, y, 12.1, 0.5, text, size=19, color=WHITE, bold=True,
+    return add_text(s, 0.6, y, 12.1, h, text, size=19, color=WHITE, bold=True,
                     anchor=MSO_ANCHOR.MIDDLE)
 
 
@@ -370,8 +370,9 @@ def wp_chart(s, x, y, w, h, with_half: bool):
 
 
 def half_planning_horizon(s):
-    take(s, [["After a punt, ", code("half"), " solves the drive that starts where the punt lands."]])
-    card(s, 0.6, 1.75, 12.1, 2.6, "How far each coach plans before it stops and scores the state")
+    take(s, [[code("Half "), "uses backwards induction to calculate each state’s expected value"]],
+         y=1.5397, h=0.4005)
+    card(s, 0.6, 2.056, 12.1, 2.294)
     fine(s, 2.9, 2.25, 0.8, "now", align=PP_ALIGN.CENTER)
     fine(s, 9.4, 2.25, 1.6, "end of half", align=PP_ALIGN.CENTER)
     boundary = s.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, Inches(10.2), Inches(2.57),
@@ -401,17 +402,17 @@ def half_planning_horizon(s):
              size=12, bold=True, color=DKGREEN, anchor=MSO_ANCHOR.MIDDLE, space=0)
 
     for x, title, paragraphs in [
-        (0.6, "One game per score", [
-            "Every margin within ±16 (Q4) or ±14 (Q2). Bigger margins are planned at the cap.",
-            "In Q2 it also tracks who receives the second-half kickoff.",
-        ]),
-        (4.7, "Solved backward by the second", [
+        (0.6, "Solved backward by the second", [
             "Every play takes at least a second, so the next snap and the opponent's next possession are already solved.",
             "A turnover sends us to the other team’s table.",
         ]),
+        (4.7141, "One table per score", [
+            "Every margin within ±16 (Q4) or ±14 (Q2). Bigger margins are planned at the cap.",
+            "In Q2 it also tracks who receives the second-half kickoff.",
+        ]),
         (8.8, "Plays the equilibrium", [
-            "Each snap is the 4×4 call game, solved exactly. Timeouts, tempo, tries and onside kicks use the same values.",
-            "The opponent can choose its best reply.",
+            "Each snap solves the 4×4 call matrix exactly as a zero-sum game over the already calculated "
+            "future expected values. Timeouts, tempo, tries and onside kicks use the same values.",
         ]),
     ]:
         add_text(s, *card(s, x, 4.6, 3.9, 2.35, title), paragraphs, size=15, space=6)
@@ -458,7 +459,7 @@ def build() -> Path:
         [("State", {"b": True})],
         "  - clock\v  - score margin\v  - field position\v  - down and distance\v  - timeouts remaining",
         [("Payoffs", {"b": True})],
-        "  - Zero-sum\vQ4: win = 1, tie = 0.5, loss = 0",
+        "  - Constant-sum (Zero-sum)\vQ4: win = 1, tie = 0.5, loss = 0",
         "Q2: weighted by win probability",
     ], size=15)
     cx, cy, cw, ch = card(s, 4.8, 1.25, 7.9, 1.75, "Every snap, both coaches call")
@@ -497,8 +498,8 @@ def build() -> Path:
     add_pic(s, g[2], 0.808, 1.456, w=11.684, h=3.588)
     take(s, "The hierarchical Bayesian ANOVA model helps deal with call sparsity", y=5.4)
 
-    # Keep the original field positions when moving the defense labels slide.
-    defense_labels_bg = next(bg)
+    # Skip the field position formerly used by Defense Labels Add Little.
+    next(bg)
 
     # 7 calibration
     s = d.slide("Components Match Held-Out Rates", next(bg), NOTES[7], hidden=True)
@@ -529,26 +530,21 @@ def build() -> Path:
     take(s, "Sample a call from what NFL teams called in the same bucket.")
     cx, cy, cw, ch = card(s, 0.6, 1.75, 12.1, 4.45)
     pic_fit(s, dia["empirical"], cx, cy, cw, ch)
-    take(s, "Score and clock never change the call. They only set tempo and timeouts.", y=6.35)
 
     # 11 one-play lookahead
-    s = d.slide([code("lookahead-play"), ": Look One Play Ahead"], next(bg), NOTES[11])
+    s = d.slide([code("lookahead-play")], next(bg), NOTES[11])
     take(s, "For each pair of calls, we ask how likely we are to win after the next play.")
     cx, cy, cw, ch = card(s, 0.6, 1.75, 12.1, 3.75)
     pic_fit(s, dia["lookahead_play"], cx, cy, cw, ch)
-    add_text(s, *card(s, 0.6, 5.7, 12.1, 1.3, "Where the WP comes from"),
-             ["A fitted win probability (WP) model scores each outcome from the score, field position, clock and timeouts."], size=18)
 
     # 12 Then We Planned the Whole Drive
-    s = d.slide([code("lookahead-drive"), ": Plan the Whole Drive"], next(bg), NOTES[12])
+    s = d.slide([code("lookahead-drive")], next(bg), NOTES[12])
     take(s, "Backward induction from every change of possession to the current snap.")
     cx, cy, cw, ch = card(s, 0.6, 1.75, 12.1, 3.55)
     pic_fit(s, dia["lookahead_drive"], cx, cy, cw, ch)
-    add_text(s, *card(s, 0.6, 5.5, 12.1, 1.45, "When the ball changes hands"),
-             ["We only estimate win probability where the drive ends. That estimate is the leaf. Every snap before it is solved exactly."], size=18)
 
     # 13 one-play and drive results
-    s = d.slide(["Looking Ahead Beat ", code("empirical")], next(bg), NOTES[13])
+    s = d.slide([code("lookahead"), " beats ", code("empirical")], next(bg), NOTES[13])
     cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 3.1)
     pic_fit(s, g[5], cx, cy, cw, 2.4)
     fine(s, cx, cy + 2.45, cw, "100 starts per quarter, 4 repetitions in both roles. Bars show 95% confidence intervals. An even matchup scores 0.50.")
@@ -565,10 +561,9 @@ def build() -> Path:
               down="1st & 10", spot="their 35")
     cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 4.3)
     wp_chart(s, cx, cy, cw, ch, with_half=False)
-    take(s, "Up 1 to up 2 adds 25 points of WP, yet a field goal still beats us either way.", y=6.35)
 
     # 16 planning horizon
-    s = d.slide([code("half"), " Plans Until the Clock Runs Out"], next(bg), NOTES[16])
+    s = d.slide([code("half")], next(bg), NOTES[16], background_y=0.174)
     half_planning_horizon(s)
 
     # 17 A Three-Point Lead Changes the Game
@@ -577,7 +572,6 @@ def build() -> Path:
               down="1st & 10", spot="their 35")
     cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 4.3)
     wp_chart(s, cx, cy, cw, ch, with_half=True)
-    take(s, "Up one or two, a field goal beats us. Up three, it only ties.", y=6.35)
 
     # 18 split clocks and full-game results
     s = d.slide(["Can We Beat ", code("half"), "?"], next(bg), NOTES[18])
@@ -599,7 +593,7 @@ def build() -> Path:
              size=17, align=PP_ALIGN.CENTER)
 
     # 20 Why Risk a Deep Pass?
-    s = d.slide("Deep Passes Trade Sacks for Big Gains", next(bg), NOTES[20])
+    s = d.slide("Deep Passes Trade Sacks for Big Gains", next(bg), NOTES[20], hidden=True)
     take(s, "Against Prevent, deep passes yield more big gains and more sacks.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 7.0, 4.95, "Fitted kernel vs Prevent, 1st and 10, own 25")
     table(s, cx, cy + 0.05, cw, [
@@ -619,21 +613,20 @@ def build() -> Path:
     add_text(s, cx, cy, cw, ch, [[code("half"), " throws deep on ", ("88%", {"b": True}), " of snaps. NFL labels: 31%."]], size=16)
 
     # 21 How Often Should We Play Prevent?
-    s = d.slide("Prevent Adds Little Value for the Defense", next(bg), NOTES[21])
+    prevent_bg = next(bg)
+    s = d.slide("Prevent Adds Little Value for the Defense", prevent_bg, NOTES[21])
     take(s, "Removing Prevent costs the defense less than 0.4 percentage points on average.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 3.05)
     pic_fit(s, g[10], cx, cy, cw, ch)
-    cx, cy, cw, ch = card(s, 0.6, 5.05, 5.9, 1.75, "Mean value to the defense, WP points")
-    add_text(s, cx, cy, cw, ch, [["fitted ", ("+0.15", {"b": True}), " (Q2), ", ("+0.35", {"b": True}), " (Q4)"],
-                                 ["16 draws: at most ", ("0.38", {"b": True}), " (Q2), ", ("1.00", {"b": True}), " (Q4)"]],
+    cx, cy, cw, ch = card(s, 0.6, 5.05, 5.9, 0.987, "Mean value to the defense, WP points")
+    add_text(s, cx, cy, cw, ch,
+             [["fitted ", ("+0.15", {"b": True}), " (Q2), ", ("+0.35", {"b": True}), " (Q4)"]],
              size=16, space=4)
-    cx, cy, cw, ch = card(s, 6.8, 5.05, 5.9, 1.75, "Why the share moves")
-    add_text(s, cx, cy, cw, ch, ["Prevent rests on 0.83% of training snaps.",
-                                 [("Q4 labels need a lead and 25+ yards.", {"size": 12, "c": MUTED})]],
-             size=16, space=4)
+    cx, cy, cw, ch = card(s, 6.8, 5.05, 5.9, 0.987, "Why the share moves")
+    add_text(s, cx, cy, cw, ch, "Prevent is only 0.83% of training snaps", size=16, space=4)
 
     # 22 accuracy
-    s = d.slide("Defense Labels Add Little", defense_labels_bg, NOTES[22])
+    s = d.slide("Defense Labels Add Little", prevent_bg, NOTES[22])
     cx, cy, cw, ch = card(s, 0.6, 1.85, 6.2, 3.2, "Log score, nats per snap (higher is better)")
     table(s, cx, cy + 0.1, cw, [
         ["", "2024", "2025"],

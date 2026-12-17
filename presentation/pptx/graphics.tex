@@ -109,7 +109,7 @@
 % 3 kernel
 \begin{tikzpicture}[font=\small,
     st/.style={draw=kernel,fill=kernelsoft,rounded corners=2pt,align=center,inner sep=5pt,minimum height=1.4cm,text width=3.45cm}]
-  \node[st] (m) {\textbf{result}\\ordinary $\cdot$ incomplete\\sack $\cdot$ INT $\cdot$ lost fumble};
+  \node[st] (m) {\textbf{result}\\ordinary, incomplete,\\sack, INT or\\lost fumble};
   \node[st,right=0.4cm of m] (g) {\textbf{gain}\\17 yardage bins, \mbox{$-$99 to +99}};
   \node[st,right=0.4cm of g] (t) {\textbf{TD or safety}\\gain reaches the goal line};
   \draw[-{Stealth},muted] (m) -- (g); \draw[-{Stealth},muted] (g) -- (t);
@@ -141,7 +141,6 @@
     \node[ch] (c2) at (0,-2.85) {};
     \draw[-{Stealth}] (0,-2.05) -- (c2);
     \node[font=\footnotesize,muted,align=center] at (0,-3.55) {mixed equilibrium $\max_p\min_q p^\top V q$};
-    \node[font=\footnotesize,kerntxt,align=left,anchor=west] at (1.25,-1) {Shapley and Snow\\support (2$\times$2 here)};
   \end{scope}
 \end{tikzpicture}
 % 5 backward

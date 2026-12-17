@@ -159,19 +159,17 @@
   \node[ink,font=\footnotesize,anchor=south] at (10,2.15) {solved};
   \draw[-{Stealth},kernel] (9.25,1.2) -- (8.85,1.2);
 \end{tikzpicture}
-% 6 strip: WP possession vs empirical
-\begin{tikzpicture}[x=0.78cm,y=1cm]
-  \stripaxes{0}
-  \srow{0}{WP possession vs empirical}{0.537}{0.535}{0.539}{0.576}{0.566}{0.586}{ink}
-\end{tikzpicture}
-% 7 strip: MCTS
+% 6 Lookahead tournament, reports/README.md, Tournament
 \begin{tikzpicture}[x=0.86cm,y=1cm]
-  \renewcommand{\qfouroffset}{5.45}% Leave room for the clipped Q4 interval arrow.
-  \stripaxes{-1.5}
-  \srow{0}{MCTS, rollouts vs empirical}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}
-  \srow{-0.5}{MCTS, rollouts vs \coach{half}}{0.420}{0.403}{0.437}{0.388}{0.344}{0.433}{muted}
-  \srow{-1.0}{MCTS-EPA vs empirical}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{ink}
-  \srow{-1.5}{MCTS-EPA vs \coach{half}}{0.465}{0.451}{0.479}{0.435}{0.390}{0.481}{ink}
+  \stripaxes{-0.65}
+  \srow{0}{One play vs empirical}{0.520}{0.513}{0.527}{0.554}{0.532}{0.575}{muted}
+  \srow{-0.65}{One drive vs empirical}{0.540}{0.533}{0.549}{0.566}{0.545}{0.588}{ink}
+\end{tikzpicture}
+% 7 MCTS against the fitted NFL coach, reports/tournament-final/table.md
+\begin{tikzpicture}[x=0.86cm,y=1cm]
+  \stripaxes{-0.65}
+  \srow{0}{Rollouts vs empirical}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}
+  \srow{-0.65}{MCTS-EPA vs empirical}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{ink}
 \end{tikzpicture}
 % 8 strip: half head to head. Top three rows and EPA possession vs empirical: large run. The rest: final tournament.
 \begin{tikzpicture}[x=0.8cm,y=1cm]

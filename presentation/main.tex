@@ -404,9 +404,32 @@
   }
 \end{frame}
 
-\begin{frame}[plain]{First We Planned One Possession}
+\begin{frame}[plain]{First We Looked One Play Ahead}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{We work backward to find the calls that maximize win probability (WP).}
+    \DeckTakeaway{1.1}{For each pair of calls, we ask how likely we are to win after the next play.}
+    \DeckCard{0.6}{1.9}{5.9}{2.25}
+    \DeckCardHeader{0.6}{1.9}{5.9}{If we complete a short pass}
+    \DeckText{0.75}{2.42}{5.6}{1.58}{18}{ink}{l}{top}{We might gain six yards and keep the clock running. How much time will we have for the next play?}
+    \DeckCard{6.8}{1.9}{5.9}{2.25}
+    \DeckCardHeader{6.8}{1.9}{5.9}{If the pass falls incomplete}
+    \DeckText{6.95}{2.42}{5.6}{1.58}{18}{ink}{l}{top}{We lose a down and gain no yards, but the clock stops. How much is that time worth?}
+    \DeckCard{0.6}{4.5}{12.1}{1.75}
+    \DeckCardHeader{0.6}{4.5}{12.1}{How we choose the call}
+    \DeckText{0.75}{5.02}{11.8}{1.08}{18}{ink}{l}{top}{We average the estimated win probability (WP) over all outcomes for each matchup. Then we solve the play-calling game and choose our play.}
+  \end{deckcanvas}
+  \note{
+    Suppose we throw short. We could gain six yards and keep the clock running, go out of bounds
+    or throw an incompletion. We average the estimated win probability across those outcomes,
+    including the clock decision before the next snap.
+
+    That gives us a value for every pair of calls. We solve the simultaneous game, make a call
+    and repeat at the next decision. What if we planned the rest of the drive now?
+  }
+\end{frame}
+
+\begin{frame}[plain]{Then We Planned the Whole Drive}
+  \begin{deckcanvas}
+    \DeckTakeaway{1.1}{We now estimate win probability only when the drive ends.}
     \DeckCard{0.6}{1.85}{12.1}{3.15}
     \DeckFigure{0.75}{2}{11.8}{2.85}{pptx/graphics}{5}
     \DeckCard{0.6}{5.2}{12.1}{1.45}
@@ -424,26 +447,44 @@
   }
 \end{frame}
 
-\begin{frame}[plain]{Planning One Drive Beat the Fitted NFL Coach}
+\begin{frame}[plain]{How Much Did Planning the Drive Help?}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{The possession coach scored above 0.50 in both quarters.}
-    \DeckCard{0.6}{1.9}{12.1}{3.4}
-    \DeckFigure{0.75}{2.05}{11.8}{2.4}{pptx/graphics}{6}
-    \DeckText{0.75}{4.55}{11.8}{0.3}{12}{muted}{l}{top}{Score averages both seats. Q2 uses halftime win probability. Q4 scores win, tie and loss as 1, ½ and 0. Bars show 95\% CIs.}
-    \DeckText{0.75}{4.85}{11.8}{0.3}{12}{muted}{l}{top}{Large run: all 433 eligible 2024 starts × 24 reps.}
+    \DeckTakeaway{1.1}{Both coaches beat the fitted NFL coach in both quarters.}
+    \DeckCard{0.6}{1.85}{12.1}{3.1}
+    \DeckFigure{0.75}{2}{11.8}{2.4}{pptx/graphics}{6}
+    \DeckText{0.75}{4.45}{11.8}{0.3}{12}{muted}{l}{top}{100 starts per quarter, 4 repetitions in both roles. Bars show 95\% confidence intervals. An even matchup scores 0.50.}
+    \DeckCard{0.6}{5.15}{12.1}{1.5}
+    \DeckCardHeader{0.6}{5.15}{12.1}{One drive against one play}
+    \DeckText{0.75}{5.67}{11.8}{0.83}{18}{ink}{l}{top}{Head to head, the drive coach had an edge in Q2 (0.517). In Q4 the result was too close to call (0.506).}
   \end{deckcanvas}
   \note{
-    Even solving just the current possession helps. In the simulator, that coach beats the
-    fitted NFL policy in both quarters.
+    These are scores against the same fitted NFL coach in our first tournament. We also put the
+    planners directly against each other. The drive coach scored 0.517 in Q2, with a 95\%
+    interval from 0.509 to 0.524. In Q4 it scored 0.506, with an interval from 0.487 to 0.526.
 
-    WP possession solves the whole current possession and scores its end with the win-
-    probability leaf. It's the football version of baseball's deeper AI managers. In simulation,
-    against the fitted NFL policy, it scores 0.537 in Q2 and 0.576 in Q4, and both intervals sit
-    above 0.50. That is a claim about the fitted policy inside the fitted simulator, not about
-    real NFL coaches. That row is the large run: all 433 eligible 2024 starts, 24 reps, both
-    seats.
+    The drive coach still needs an estimate when possession changes. Could we use simulations to
+    see what happens next?
+  }
+\end{frame}
 
-    How much can we trust the estimate at the end of the drive?
+\begin{frame}[plain]{Could Monte Carlo Tree Search Look Further?}
+  \begin{deckcanvas}
+    \DeckTakeaway{1.1}{MCTS followed the ball across drives, with 512 simulations per decision.}
+    \DeckCard{0.6}{1.85}{12.1}{3.1}
+    \DeckFigure{0.75}{2}{11.8}{2.4}{pptx/graphics}{7}
+    \DeckText{0.75}{4.45}{11.8}{0.3}{12}{muted}{l}{top}{60 starts per quarter, 2 repetitions in both roles. Bars show 95\% confidence intervals. An even matchup scores 0.50.}
+    \DeckCard{0.6}{5.15}{12.1}{1.5}
+    \DeckCardHeader{0.6}{5.15}{12.1}{Two ways to evaluate a branch}
+    \DeckText{0.75}{5.67}{11.8}{0.83}{18}{ink}{l}{top}{Random rollouts lost to the fitted NFL coach. Using expected points at the edge of the tree (MCTS-EPA) left no clear winner in either quarter.}
+  \end{deckcanvas}
+  \note{
+    At each decision we build a tree of possible plays in the simulator. The first version
+    samples continuations, called rollouts. The second scores a new position using the score
+    margin plus expected points. It also changes how we choose which branches to explore.
+
+    The rollout coach lost to the fitted NFL coach. Both intervals for MCTS-EPA include 0.50. At
+    this budget, searching did not give us a clear edge. So we went back to the drive planner.
+    Where did its estimate go wrong?
   }
 \end{frame}
 
@@ -524,7 +565,7 @@
     \DeckRow{white}{{Fitted NFL coach}, {\textcolor{kerntxt}{\textbf{0.543}}}, {\textcolor{kerntxt}{\textbf{0.580}}}}
     \DeckRow{white}{{WP possession}, {0.511}, {0.506}}
     \DeckCard{0.6}{4.6}{12.1}{1.65}
-    \DeckCardHeader{0.6}{4.6}{12.1}{433 starts from 2024, 24 repetitions in both roles}
+    \DeckCardHeader{0.6}{4.6}{12.1}{Larger tournament with 433 starts from 2024 and 24 repetitions in both roles}
     \DeckText{0.75}{5.12}{11.8}{0.98}{18}{ink}{l}{top}{Against the fitted NFL coach, WP possession scored 0.537 in Q2 and 0.576 in Q4. In direct play, half had a small edge in both quarters.}
   \end{deckcanvas}
   \note{
@@ -533,83 +574,35 @@
     scored 0.489 in Q2 and 0.494 in Q4, with both 95\% intervals below 0.50.
 
     These are simulator results. Against the fitted NFL policy the advantage held across 16
-    draws of the play outcome model. Could a simpler objective do as well?
+    draws of the play outcome model. Would a different clock model or a longer game change that result?
   }
 \end{frame}
 
-\begin{frame}[plain]{What If We Maximized Expected Points?}
+\begin{frame}[plain]{Separate Clocks for Q2 and Q4, Then a Full Game}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{In Q4, the points coach rarely ran out the clock with a lead. It scored more and won less.}
-    \DeckCard{0.6}{1.85}{7.9}{3.25}
-    \DeckCardHeader{0.6}{1.85}{7.9}{vs empirical}
-    \DeckTable{0.75}{2.47}{0.5}{16}{l/2,r/1.4,r/1.5,r/1.3,r/1.4}
-    \DeckRow{goodsoft}{{\textbf{}}, {\textbf{Q2 score}}, {\textbf{Q2 net pts}}, {\textbf{Q4 score}}, {\textbf{Q4 net pts}}}
-    \DeckRow{white}{{EPA possession}, {0.530}, {+1.05}, {0.540}, {\textbf{+1.34}}}
-    \DeckRow{white}{{EPA one-snap}, {0.527}, {+0.89}, {0.517}, {+0.91}}
-    \DeckRow{white}{{WP possession}, {0.537}, {+1.04}, {\textcolor{kerntxt}{\textbf{0.576}}}, {+0.43}}
-    \DeckText{0.75}{4.57}{7.6}{0.3}{12}{muted}{l}{top}{EPA one-snap: final tournament. Others: large run.}
-    \DeckCard{8.8}{1.85}{3.9}{3.25}
-    \DeckCardHeader{8.8}{1.85}{3.9}{Q4 vs \coach{half}}
-    \DeckText{8.95}{2.37}{3.6}{2.58}{16}{ink}{l}{top}{
-      EPA possession scores\DeckGap{4}
-      \textbf{0.474} [0.453, 0.493]\DeckGap{4}
-      while gaining 1.08 points per half.\DeckGap{4}
-      \textcolor{muted}{{\DeckFont{12}Final tournament}}
-    }
-    \DeckCard{0.6}{5.35}{12.1}{1.35}
-    \DeckCardHeader{0.6}{5.35}{12.1}{Expected points added (EPA)}
-    \DeckText{0.75}{5.87}{11.8}{0.68}{16}{ink}{l}{top}{One coach looks ahead one snap. The other plans a drive. Both value the result by adding expected points to the score margin.}
+    \DeckTakeaway{1.1}{Neither change gave us a clear edge over half in the late situations we tested.}
+    \DeckCard{0.6}{1.85}{5.9}{2.2}
+    \DeckCardHeader{0.6}{1.85}{5.9}{Split the clock model by quarter}
+    \DeckText{0.75}{2.37}{5.6}{1.53}{18}{ink}{l}{top}{We fitted play duration and out-of-bounds rates separately for Q2 and Q4. Against half, the split coach scored 0.501 in Q2 and 0.498 in Q4.}
+    \DeckCard{6.8}{1.85}{5.9}{2.2}
+    \DeckCardHeader{6.8}{1.85}{5.9}{Plan all four quarters}
+    \DeckText{6.95}{2.37}{5.6}{1.53}{18}{ink}{l}{top}{The full-game coach plays through halftime using the solved second half. Against half in the last two minutes of Q4, it scored 0.500.}
+    \DeckCard{0.6}{4.45}{12.1}{1.85}
+    \DeckCardHeader{0.6}{4.45}{12.1}{What if we start earlier?}
+    \DeckText{0.75}{4.97}{11.8}{1.18}{18}{ink}{l}{top}{Against the fitted NFL coach, the full-game coach scored 0.750 from the opening kickoff and 0.642 from the second-half kickoff. Both scores come from simulated games.}
   \end{deckcanvas}
   \note{
-    We tried maximizing expected points added, or EPA. One coach looks ahead one snap and one
-    plans the drive. Both value the resulting position using the score margin plus expected
-    points.
+    First we fitted play duration and the chance of going out of bounds separately for the final
+    two minutes of Q2 and Q4. We kept the simulator fixed. Against half, both 95\% intervals
+    include 0.50. We used 240 Q2 starts and 193 Q4 starts, eight repetitions and both roles.
 
-    Against half in Q4, the drive version gained 1.08 net points per half but scored only 0.474.
-    A team that can kneel out a win has little reason to risk the ball for more points. Could we
-    do better by spending our computation on the decision in front of us?
-  }
-\end{frame}
+    Then we solved the second half from the final whistle back to kickoff. That gave us the
+    value of receiving the second-half kickoff, so we could solve the first half without
+    estimating win probability at halftime. The full-game coach scored 0.500 against half in
+    late Q4. We did not test that matchup in late Q2.
 
-\begin{frame}[plain]{Could We Search for a Better Call on the Fly?}
-  \begin{deckcanvas}
-    \DeckTakeaway{1.1}{Both versions of Monte Carlo tree search (MCTS) lost to half.}
-    \DeckCard{0.6}{1.9}{12.1}{4.6}
-    \DeckFigure{0.75}{2.05}{11.8}{3.65}{pptx/graphics}{7}
-    \DeckText{0.75}{5.85}{11.8}{0.3}{12}{muted}{l}{top}{512 simulations per call, 60 starts × 2 reps per quarter. The arrow marks an interval extending off the chart.}
-  \end{deckcanvas}
-  \note{
-    We tried searching the simulator at each decision. One version plays out random
-    continuations. The other uses expected points at the edge of the search and changes how it
-    selects actions. The second version drew roughly even with the fitted NFL coach, but neither
-    beat half.
-
-    We tested 60 starts per quarter with two repetitions each. The intervals are wider here, and
-    this result only applies to that search budget. We next kept the planner and changed its
-    assumptions.
-  }
-\end{frame}
-
-\begin{frame}[plain]{Could We Improve on half?}
-  \begin{deckcanvas}
-    \DeckTakeaway{1.1}{We tried exploiting NFL habits, dropping Prevent and learning from simulated games.}
-    \DeckCard{0.6}{1.8}{12.1}{4.65}
-    \DeckFigure{0.75}{1.95}{11.8}{2.45}{pptx/graphics}{9}
-    \DeckText{1.05}{4.5}{11.2}{1.9}{15}{ink}{l}{top}{
-      \textbf{Exploit: }0.548 vs the NFL policy in Q2, \coach{half} 0.543. Ties \coach{half} in both quarters.\DeckGap{3}
-      \textbf{No Prevent: }a small Q2 loss to \coach{half}, a Q4 tie.\DeckGap{3}
-      \coach{rl}\textbf{: }one offensive RL update ties \coach{half} in both quarters.\DeckGap{3}
-      \textcolor{muted}{{\DeckFont{12}Large run: all 433 eligible 2024 starts × 24 reps, same seeds for every coach.}}
-    }
-  \end{deckcanvas}
-  \note{
-    First we tailored the coach to the fitted NFL opponent. It did a little better against that
-    specific opponent. Then we took Prevent away. Finally we trained a model on simulated games
-    to change offensive calls when five fitted models agreed on an improvement.
-
-    The intervals describe scores against half. An interval covering 0.50 leaves the winner
-    uncertain. We kept half as our reference. So what would it actually call with two minutes
-    left?
+    The kickoff scores use a different opponent and more time to make decisions. For the last
+    two minutes we kept half. What does it actually call?
   }
 \end{frame}
 

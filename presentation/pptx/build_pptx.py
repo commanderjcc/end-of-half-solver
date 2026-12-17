@@ -23,10 +23,14 @@ import pymupdf
 from matplotlib.patches import Ellipse, Polygon, Rectangle
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE, XL_LABEL_POSITION, XL_LEGEND_POSITION, XL_MARKER_STYLE
 from pptx.enum.dml import MSO_LINE_DASH_STYLE
 from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
+
+import diagrams
 
 HERE = Path(__file__).resolve().parent
 PRES = HERE.parent
@@ -288,6 +292,83 @@ def fine(s, x, y, w, text, h=0.3, size=12, color=MUTED, align=PP_ALIGN.LEFT):
     return add_text(s, x, y, w, h, [text], size=size, color=color, align=align)
 
 
+def score_bug(s, x, y, *, ball, down, spot, quarter=None, clock=None, our_to=None, their_to=None, extra=None):
+    """TV-style score bug that sets the scene: teams with timeouts left, possession, clock, down and spot."""
+    h, x0 = 0.5, x
+    dark, pip_on, pip_off = "111418", "F2C14E", "3A4048"
+
+    def seg(w, fill, text, color=WHITE, size=16, bold=True, mono=False):
+        nonlocal x
+        add_rect(s, x, y, w, h, fill)
+        add_text(s, x, y, w, h, [[(text, {"mono": mono})]], size=size, color=color, bold=bold,
+                 align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE, space=0)
+        x += w
+
+    for team, fill, timeouts in (("US", DKGREEN, our_to), ("THEM", "4A5058", their_to)):
+        w = 1.25
+        add_rect(s, x, y, w, h, fill)
+        has_ball = ball == team
+        add_text(s, x + 0.1, y, w, h * 0.7 if timeouts is not None else h, [team], size=15, color=WHITE,
+                 bold=True, anchor=MSO_ANCHOR.MIDDLE, space=0)
+        if has_ball:  # a football marks possession
+            add_rect(s, x + w - 0.36, y + 0.12, 0.24, 0.14, "8B5A2B", MSO_SHAPE.OVAL)
+        if timeouts is not None:
+            for k in range(3):
+                add_rect(s, x + 0.14 + k * 0.3, y + h - 0.13, 0.24, 0.06, pip_on if k < timeouts else pip_off)
+        x += w
+    if quarter:
+        seg(0.7, dark, quarter)
+    if clock:
+        seg(0.95, dark, clock, color="F2C14E")
+    seg(1.45, "E8EBE7", down, color=INK)
+    seg(1.6, WHITE, spot, color=INK, bold=False)
+    if extra:
+        seg(1.9, KERNTXT, extra)
+    return x0, x
+
+
+def wp_chart(s, x, y, w, h, with_half: bool):
+    """Q4 WP at a possession change by our lead, from the leaf alone or also from half (PR #13)."""
+    data = CategoryChartData()
+    data.categories = ["up 1", "up 2", "up 3", "up 4"]
+    data.add_series("lookahead-drive leaf", (0.427, 0.676, 0.719, 0.783))
+    if with_half:
+        data.add_series("half", (0.522, 0.523, 0.724, 0.806))
+    chart = s.shapes.add_chart(XL_CHART_TYPE.LINE_MARKERS, Inches(x), Inches(y), Inches(w), Inches(h), data).chart
+    chart.font.name, chart.font.size, chart.font.color.rgb = FONT, Pt(16), rgb(INK)
+    va = chart.value_axis
+    va.minimum_scale, va.maximum_scale, va.major_unit = 0.3, 0.9, 0.1
+    va.tick_labels.number_format, va.tick_labels.number_format_is_linked = "0%", False
+    va.major_gridlines.format.line.color.rgb = rgb("E3E5E3")
+    va.format.line.fill.background()
+    va.has_title = True
+    va.axis_title.text_frame.text = "our win probability"
+    va.axis_title.text_frame.paragraphs[0].runs[0].font.size = Pt(14)
+    va.axis_title.text_frame.paragraphs[0].runs[0].font.bold = False
+    chart.category_axis.format.line.color.rgb = rgb("9AA19B")
+    chart.category_axis.tick_labels.font.size = Pt(17)
+    chart.category_axis.tick_labels.font.bold = True
+    chart.has_title = False
+    chart.has_legend = True
+    chart.legend.position, chart.legend.include_in_layout = XL_LEGEND_POSITION.BOTTOM, False
+    chart.legend.font.size = Pt(15)
+    for series, color in zip(chart.plots[0].series, (BLUE, KERNTXT)):
+        series.smooth = False
+        line = series.format.line
+        line.color.rgb, line.width = rgb(color), Pt(4)
+        series.marker.style, series.marker.size = XL_MARKER_STYLE.CIRCLE, 11
+        series.marker.format.fill.solid()
+        series.marker.format.fill.fore_color.rgb = rgb(color)
+        series.marker.format.line.color.rgb = rgb(WHITE)
+        labels = series.data_labels
+        labels.show_value = True
+        labels.number_format, labels.number_format_is_linked = "0.0%", False
+        labels.position = XL_LABEL_POSITION.BELOW if with_half and color == BLUE else XL_LABEL_POSITION.ABOVE
+        labels.font.size, labels.font.bold = Pt(15), True
+        labels.font.color.rgb = rgb(color)
+    return chart
+
+
 def half_planning_horizon(s):
     take(s, [["After a punt, ", code("half"), " solves the drive that starts where the punt lands."]])
     card(s, 0.6, 1.75, 12.1, 2.6, "How far each coach plans before it stops and scores the state")
@@ -301,7 +382,7 @@ def half_planning_horizon(s):
 
     offense, opponent = "2E6B33", "B9C2BA"
     for y, label, spans in [
-        (2.85, "WP possession", [(3.20, 2.60, "our possession", offense)]),
+        (2.85, [code("lookahead-drive")], [(3.20, 2.60, "our possession", offense)]),
         (3.62, [code("half")], [
             (3.23, 2.54, "ours", offense), (5.83, 1.94, "theirs", opponent),
             (7.83, 1.54, "ours", offense), (9.43, 0.74, "…", opponent),
@@ -340,6 +421,8 @@ def half_planning_horizon(s):
 def build() -> Path:
     g = tikz_pngs()
     fig = {n: figure_png(n) for n in ("label_sources", "recovery_slopes", "easy_scorecard")}
+    dia = {f.__name__: f(BUILD / f"{f.__name__}.png")
+           for f in (diagrams.empirical, diagrams.lookahead_play, diagrams.lookahead_drive)}
     n_backgrounds = 24
     first, last = 20.0, 106.0  # field centre: own 10 to the far end zone
     bgs = []
@@ -442,27 +525,30 @@ def build() -> Path:
     take(s, "One possession table: 127k states × 121 clock values", y=4.559)
 
     # 10 empirical
-    s = d.slide("Empirical", next(bg), NOTES[10], background_y=0.2014)
-    take(s, "What do NFL coaches do in similar situations?", y=1.33)
-    add_text(s, *card(s, 0.6, 1.95, 12.1, 1.55, "The baseline coach, empirical"),
-             ["Given the score, clock and field position, this coach samples plays from fitted NFL tendencies. It also copies how teams use timeouts and manage the clock."], size=18)
+    s = d.slide(["The Baseline Coach: ", code("empirical")], next(bg), NOTES[10], background_y=0.2014)
+    take(s, "Sample a call from what NFL teams called in the same bucket.")
+    cx, cy, cw, ch = card(s, 0.6, 1.75, 12.1, 4.45)
+    pic_fit(s, dia["empirical"], cx, cy, cw, ch)
+    take(s, "Score and clock never change the call. They only set tempo and timeouts.", y=6.35)
 
     # 11 one-play lookahead
-    s = d.slide("One Play Lookahead", next(bg), NOTES[11])
+    s = d.slide([code("lookahead-play"), ": Look One Play Ahead"], next(bg), NOTES[11])
     take(s, "For each pair of calls, we ask how likely we are to win after the next play.")
-    add_text(s, *card(s, 0.6, 4.5, 12.1, 1.75, "How we choose the call"),
-             ["We average the estimated win probability (WP) over all outcomes for each matchup. Then we solve the play-calling game and choose our play."], size=18)
+    cx, cy, cw, ch = card(s, 0.6, 1.75, 12.1, 3.75)
+    pic_fit(s, dia["lookahead_play"], cx, cy, cw, ch)
+    add_text(s, *card(s, 0.6, 5.7, 12.1, 1.3, "Where the WP comes from"),
+             ["A fitted win probability (WP) model scores each outcome from the score, field position, clock and timeouts."], size=18)
 
     # 12 Then We Planned the Whole Drive
-    s = d.slide("Then We Planned the Whole Drive", next(bg), NOTES[12])
-    take(s, "We now estimate win probability only when the drive ends.")
-    card(s, 0.6, 1.85, 12.1, 3.15)
-    pic_fit(s, g[4], 0.75, 2, 11.8, 2.85)
-    add_text(s, *card(s, 0.6, 5.2, 12.1, 1.45, "When the ball changes hands"),
-             ["The WP possession coach estimates our chances from the score, field position, clock and timeouts. We call that estimate the leaf."], size=18)
+    s = d.slide([code("lookahead-drive"), ": Plan the Whole Drive"], next(bg), NOTES[12])
+    take(s, "Backward induction from every change of possession to the current snap.")
+    cx, cy, cw, ch = card(s, 0.6, 1.75, 12.1, 3.55)
+    pic_fit(s, dia["lookahead_drive"], cx, cy, cw, ch)
+    add_text(s, *card(s, 0.6, 5.5, 12.1, 1.45, "When the ball changes hands"),
+             ["We only estimate win probability where the drive ends. That estimate is the leaf. Every snap before it is solved exactly."], size=18)
 
     # 13 one-play and drive results
-    s = d.slide("Look Ahead Beat the NFL Baseline", next(bg), NOTES[13])
+    s = d.slide(["Looking Ahead Beat ", code("empirical")], next(bg), NOTES[13])
     cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 3.1)
     pic_fit(s, g[5], cx, cy, cw, 2.4)
     fine(s, cx, cy + 2.45, cw, "100 starts per quarter, 4 repetitions in both roles. Bars show 95% confidence intervals. An even matchup scores 0.50.")
@@ -475,67 +561,45 @@ def build() -> Path:
 
     # 15 How Much Is a Two-Point Lead Worth?
     s = d.slide("The Fitted Estimate Overvalues a Two-Point Lead", next(bg), NOTES[15])
-    take(s, "1:00 left, 1st and 10 at the 35. Both teams have two timeouts:")
-    cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 2.4)
-    table(s, cx, cy, cw, [
-        ["Our lead in Q4", "+1", "+2", "+3", "+4"],
-        ["WP at possession change", "42.7%", "67.6%", "71.9%", "78.3%"],
-    ], [4.6, 1.8, 1.8, 1.8, 1.8], size=18, row_h=0.67, bold_cells={(1, 1), (1, 2)},
-        colors={cell: KERNTXT for cell in {(1, 1), (1, 2)}})
-    cx, cy, cw, _ = card(s, 0.6, 4.65, 12.1, 1.55, "The jump comes one point too early")
-    add_text(s, cx, cy, cw, 0.687,
-             "Going from +1 to +2 adds 24.9 percentage points, this doesn’t make sense since a field goal still beats us either way.",
-             size=18)
+    score_bug(s, 0.6, 1.1, ball="THEM", quarter="Q4", clock="1:00", our_to=2, their_to=2,
+              down="1st & 10", spot="their 35")
+    cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 4.3)
+    wp_chart(s, cx, cy, cw, ch, with_half=False)
+    take(s, "Up 1 to up 2 adds 25 points of WP, yet a field goal still beats us either way.", y=6.35)
 
     # 16 planning horizon
     s = d.slide([code("half"), " Plans Until the Clock Runs Out"], next(bg), NOTES[16])
     half_planning_horizon(s)
 
     # 17 A Three-Point Lead Changes the Game
-    s = d.slide("A Three-Point Lead Changes the Game", next(bg), NOTES[17])
-    take(s, "Going from +2 to +3 raises our win probability from 52.3% to 72.4%.")
-    cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 2.4)
-    table(s, cx, cy, cw, [
-        ["Our lead in Q4", "+1", "+2", "+3", "+4"],
-        ["WP at possession change", "42.7%", "67.6%", "71.9%", "78.3%"],
-        ["WP from half", "52.2%", "52.3%", "72.4%", "80.6%"],
-    ], [4.6, 1.8, 1.8, 1.8, 1.8], size=18, row_h=0.67, bold_cells={(2, 3), (2, 2)},
-        colors={cell: KERNTXT for cell in {(2, 3), (2, 2)}})
-    add_text(s, *card(s, 0.6, 4.65, 12.1, 1.55, "Same spot, same timeouts"),
-             ["Their ball at their 35 with 1:00 left and two timeouts each. Up one or two, we lose to a field goal. Up three, that kick only ties the game."], size=18)
+    s = d.slide([code("half"), " Puts the Jump at a Three-Point Lead"], next(bg), NOTES[17])
+    score_bug(s, 0.6, 1.1, ball="THEM", quarter="Q4", clock="1:00", our_to=2, their_to=2,
+              down="1st & 10", spot="their 35")
+    cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 4.3)
+    wp_chart(s, cx, cy, cw, ch, with_half=True)
+    take(s, "Up one or two, a field goal beats us. Up three, it only ties.", y=6.35)
 
-    # 18 How Much Did the Extra Planning Buy?
-    s = d.slide("Planning Every Possession Added a Little More", next(bg), NOTES[18], hidden=True)
-    take(s, "Most of the gain came from planning one drive. Playing out both sides added a little.")
-    cx, cy, cw, ch = card(s, 0.6, 1.9, 12.1, 2.4)
-    table(s, cx, cy, cw, [
-        ["Opponent", "Q2 score for half", "Q4 score for half"],
-        ["Fitted NFL coach", "0.543", "0.580"],
-        ["WP possession", "0.511", "0.506"],
-    ], [4.6, 3.6, 3.6], size=18, row_h=0.67, bold_cells={(1, 1), (1, 2)},
-        colors={cell: KERNTXT for cell in {(1, 1), (1, 2)}})
-    add_text(s, *card(s, 0.6, 4.6, 12.1, 1.65, "Larger tournament with 433 starts from 2024 and 24 repetitions in both roles"),
-             ["Against the fitted NFL coach, WP possession scored 0.537 in Q2 and 0.576 in Q4. In direct play, half had a small edge in both quarters."], size=18)
-
-    # 19 split clocks and full-game results
-    s = d.slide("Can we beat half?", next(bg), NOTES[19])
+    # 18 split clocks and full-game results
+    s = d.slide(["Can We Beat ", code("half"), "?"], next(bg), NOTES[18])
     add_text(s, *card(s, 0.6, 1.85, 5.9, 2.2, "Split the clock model by quarter"),
-             ["We fitted play duration and out-of-bounds rates separately for Q2 and Q4. Against half, the split coach scored 0.501 in Q2 and 0.498 in Q4."], size=18)
+             [["We fitted play duration and out-of-bounds rates separately for Q2 and Q4. Against ", code("half"), ", ",
+               code("half_quarter_clock"), " scored 0.501 in Q2 and 0.498 in Q4."]], size=18)
     add_text(s, *card(s, 6.8, 1.85, 5.9, 2.2, "Plan all four quarters"),
-             ["The full-game coach plays through halftime using the solved second half. Against half in the last two minutes of Q4, it scored 0.500."], size=18)
+             [[code("game"), " plays through halftime using the solved second half. Against ", code("half"),
+               " in the last two minutes of Q4, it scored 0.500."]], size=18)
     add_text(s, *card(s, 0.6, 4.45, 12.1, 1.85, "Starting earlier in the game"),
-             ["Against the fitted NFL coach, the full-game coach scored 0.750 from the opening kickoff and 0.642 from the second-half kickoff. Both scores come from simulated games."], size=18)
+             [["Against ", code("empirical"), ", ", code("game"), " scored 0.750 from the opening kickoff and 0.642 from the second-half kickoff. Both scores come from simulated games."]], size=18)
 
-    # 20 first-call examples
-    s = d.slide("Half produces reasonable strategies", next(bg), NOTES[20])
-    take(s, "Q4, first and 10 at our 25. We have two timeouts and they have three.")
+    # 19 first-call examples
+    s = d.slide([code("half"), " Produces Reasonable Strategies"], next(bg), NOTES[19])
+    score_bug(s, 0.6, 1.1, ball="US", quarter="Q4", our_to=2, their_to=3, down="1st & 10", spot="our 25")
     cx, cy, cw, ch = card(s, 0.6, 1.85, 12.1, 4.5)
     pic_fit(s, g[9], cx, cy + 0.1, cw, 3.4)
-    add_text(s, cx, cy + 3.65, cw, 0.5, "At 1:30, half throws short down three, goes deep down seven and runs up three.",
+    add_text(s, cx, cy + 3.65, cw, 0.5, [["At 1:30, ", code("half"), " throws short down three, goes deep down seven and runs up three."]],
              size=17, align=PP_ALIGN.CENTER)
 
-    # 21 Why Risk a Deep Pass?
-    s = d.slide("Deep Passes Trade Sacks for Big Gains", next(bg), NOTES[21])
+    # 20 Why Risk a Deep Pass?
+    s = d.slide("Deep Passes Trade Sacks for Big Gains", next(bg), NOTES[20])
     take(s, "Against Prevent, deep passes yield more big gains and more sacks.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 7.0, 4.95, "Fitted kernel vs Prevent, 1st and 10, own 25")
     table(s, cx, cy + 0.05, cw, [
@@ -554,8 +618,8 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 7.9, 3.85, 4.8, 1.85, "Q4, down 9+")
     add_text(s, cx, cy, cw, ch, [[code("half"), " throws deep on ", ("88%", {"b": True}), " of snaps. NFL labels: 31%."]], size=16)
 
-    # 22 How Often Should We Play Prevent?
-    s = d.slide("Prevent Adds Little Value for the Defense", next(bg), NOTES[22])
+    # 21 How Often Should We Play Prevent?
+    s = d.slide("Prevent Adds Little Value for the Defense", next(bg), NOTES[21])
     take(s, "Removing Prevent costs the defense less than 0.4 percentage points on average.")
     cx, cy, cw, ch = card(s, 0.6, 1.8, 12.1, 3.05)
     pic_fit(s, g[10], cx, cy, cw, ch)
@@ -568,8 +632,8 @@ def build() -> Path:
                                  [("Q4 labels need a lead and 25+ yards.", {"size": 12, "c": MUTED})]],
              size=16, space=4)
 
-    # 23 accuracy
-    s = d.slide("Defense Labels Add Little", defense_labels_bg, NOTES[23])
+    # 22 accuracy
+    s = d.slide("Defense Labels Add Little", defense_labels_bg, NOTES[22])
     cx, cy, cw, ch = card(s, 0.6, 1.85, 6.2, 3.2, "Log score, nats per snap (higher is better)")
     table(s, cx, cy + 0.1, cw, [
         ["", "2024", "2025"],
@@ -582,9 +646,9 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 7.1, 1.85, 5.6, 4.9, "Soft labels recover 53 to 76%")
     pic_fit(s, fig["recovery_slopes"], cx, cy, cw, ch)
 
-    # 24 Do the Recommendations Hold Up in Real Games?
-    s = d.slide("Real Games Partly Back the Recommendations", next(bg), NOTES[24], hidden=True)
-    take(s, "Calls that half rated poorly also tended to fare worse on the field.")
+    # 23 Do the Recommendations Hold Up in Real Games?
+    s = d.slide("Real Games Partly Back the Recommendations", next(bg), NOTES[23], hidden=True)
+    take(s, [["Calls that ", code("half"), " rated poorly also tended to fare worse on the field."]])
     cx, cy, cw, ch = card(s, 0.6, 1.8, 7.4, 4.95, "nflverse WP change by regret, 20,521 real snaps")
     pic_fit(s, g[11], cx, cy, cw, ch)
     cx, cy, cw, ch = card(s, 8.3, 1.8, 4.4, 1.55, "Per WP point of regret")
@@ -595,15 +659,21 @@ def build() -> Path:
     cx, cy, cw, ch = card(s, 8.3, 5.2, 4.4, 1.55, "Run vs pass: weak")
     add_text(s, cx, cy, cw, ch, [["explicit labels: ", ("−0.08", {"b": True}), " [−0.23, +0.08]"]], size=16)
 
-    # 25 What Can They Do With the Time Left?
-    s = d.slide("Ask What They Can Do With the Time Left", next(bg), NOTES[25], hidden=True)
+    # 24 What Can They Do With the Time Left?
+    s = d.slide("Ask What They Can Do With the Time Left", next(bg), NOTES[24], hidden=True)
     take(s, "Up two, a field goal beats us. Up three, it only ties us.")
     add_text(s, *card(s, 0.6, 1.95, 12.1, 1.55, "In simulation"),
-             ["In simulation, half scored 0.543 in Q2 and 0.580 in Q4 against the fitted NFL coach. Most of that edge came from planning the first drive."], size=18)
+             [["In simulation, ", code("half"), " scored 0.543 in Q2 and 0.580 in Q4 against ", code("empirical"), ". Most of that edge came from planning the first drive."]], size=18)
     add_text(s, *card(s, 0.6, 3.85, 5.9, 2.2, "Before the snap"),
              ["At our 25 with 1:30 left, do we need a field goal or a touchdown? That changes the opening pass from short to deep."], size=18)
     add_text(s, *card(s, 6.8, 3.85, 5.9, 2.2, "Next, study fourth downs"),
              ["Fourth downs accounted for half the link between model advice and real outcomes. The evidence for run versus pass was weak."], size=18)
+
+    # 25 thank you
+    s = d.slide(None, tbg, NOTES[25])
+    add_text(s, 2.2, 3.05, 8.93, 1.0, ["Thank you"], size=50, color=WHITE, bold=True,
+             align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+    add_text(s, 2.2, 3.95, 8.93, 0.5, ["Questions?"], size=22, color="D3E3D2", align=PP_ALIGN.CENTER)
 
     out = PRES / "main.pptx"
     d.prs.save(out)
@@ -617,7 +687,7 @@ NOTES = {
         "The end of a half as a game between two head coaches. Each one is trying to win, and chance is a play-by-"
         "play simulator I learned from NFL data. The question: what does solved coaching look like, and how much does"
         " it gain over what NFL coaches actually do?\n"
-        "Headline: half, the coach no tested coach clearly beats head to head, against a fitted NFL policy on "
+        "Headline: half, the coach no tested coach clearly beats head to head, against empirical, a fitted NFL policy, on "
         "simulated 2024 situations. Half vs empirical scores Q2 0.543 [0.540, 0.546] and Q4 0.580 [0.570, 0.591]. "
         "Q2 is scored by modeled win probability at halftime. Q4 is scored 1 for a win, a "
         "half for a regulation tie. So 0.543 means about 4 points of win probability, 0.580 about 8. These are from "
@@ -697,42 +767,49 @@ NOTES = {
         "halftime receivers, in about 4 CPU-hours."
     ),
     10: (
-        "Our first coach copies what teams tend to do. We call it empirical. It samples calls, tempo and "
-        "timeout decisions from similar NFL situations. It never spikes, goes for two or kicks onside, so it "
-        "is an imperfect stand-in for a real staff.\n\nWe play each start from both sides. That way the coach "
+        "Our first coach copies what teams tend to do. We call it empirical. The play call depends only on "
+        "down and yards to go: five distance buckets for each down, offense and defense both. On fourth down "
+        "the go, punt or field goal choice also looks at field position in 10-yard bands. Score and clock "
+        "never change the call. They only drive tempo and timeouts. It kneels when it can run out the clock, "
+        "and it never spikes, goes for two or kicks onside, so it is an imperfect stand-in for a real staff. "
+        "The ball mixes on the slide are illustrative, but the buckets are the real ones. Calls are fit on "
+        "2021 to 2023 snaps.\n\nWe play each start from both sides. That way the coach "
         "who inherits the lead does not get all the credit for it. An average score of 0.50 is even. Our "
-        "first attempt to beat it looked one play ahead."
+        "first attempt to beat it, lookahead-play, looked one play ahead."
     ),
     11: (
-        "Suppose we throw short. We could gain six yards and keep the clock running, go out of bounds or "
+        "This is lookahead-play. Suppose we throw short against zone. We could gain six yards and keep the clock running, go out of bounds or "
         "throw an incompletion. We average the estimated win probability across those outcomes, including "
         "the clock decision before the next snap.\n\nThat gives us a value for every pair of calls. We solve "
-        "the simultaneous game, make a call and repeat at the next decision."
+        "the simultaneous game, make a call and repeat at the next decision. The numbers on the slide are "
+        "illustrative."
     ),
     12: (
-        "Start with a play that ends the drive. A fitted model estimates our win probability, or WP, when "
+        "This is lookahead-drive, and it is backward induction. Start with every way the drive can end: "
+        "touchdown, field goal, punt, turnover, or the clock running out. A fitted model estimates our win probability, or WP, when "
         "the other team takes over. We call that estimate the leaf. We also account for situations where the "
         "team with the ball can kneel out the clock.\n\nNow move back one second. For every pair of calls, "
         "average over where the ball and clock could end up. We already know the values of those later "
         "states, so we can solve the simultaneous play call and keep working backward."
     ),
     13: (
-        "These are scores against the same fitted NFL coach in our first tournament. We also put the "
-        "planners directly against each other. The drive coach scored 0.517 in Q2, with a 95% interval from "
-        "0.509 to 0.524. In Q4 it scored 0.506, with an interval from 0.487 to 0.526.\n\nThe drive coach still "
+        "These are scores against empirical in our first tournament. We also put the "
+        "two lookahead coaches directly against each other. lookahead-drive scored 0.517 in Q2, with a 95% interval from "
+        "0.509 to 0.524. In Q4 it scored 0.506, with an interval from 0.487 to 0.526.\n\nlookahead-drive still "
         "needs an estimate when possession changes, so next we tried simulating past that point."
     ),
     14: (
-        "At each decision we build a tree of possible plays in the simulator. The first version samples "
-        "continuations, called rollouts. The second scores a new position using the score margin plus "
-        "expected points. It also changes how we choose which branches to explore.\n\nThe rollout coach lost "
-        "to the fitted NFL coach. Both intervals for MCTS-EPA include 0.50. At this budget, searching did "
-        "not give us a clear edge. So we went back to the drive planner and looked for where its estimate "
+        "At each decision we build a tree of possible plays in the simulator. MCTS-WP samples random "
+        "continuations, called rollouts, and scores the depth cutoff with the WP leaf. MCTS-EPA scores "
+        "a new position using the score margin plus "
+        "expected points. It also changes how we choose which branches to explore.\n\nMCTS-WP lost "
+        "to empirical. Both intervals for MCTS-EPA include 0.50. At this budget, searching did "
+        "not give us a clear edge. So we went back to lookahead-drive and looked for where its estimate "
         "goes wrong."
     ),
     15: (
         "Ask the room which extra point they would rather have. A field goal beats us if we lead by one or "
-        "two. It only ties us if we lead by three.\n\nThe fitted estimate jumps almost 25 percentage points "
+        "two. It only ties us if we lead by three.\n\nThe leaf that lookahead-drive uses jumps almost 25 percentage points "
         "from one to two, then barely moves from two to three. It predicts well on average, yet a coach "
         "protecting a lead needs this boundary right. To get it right, the planner has to let the opponent "
         "try to score."
@@ -748,46 +825,40 @@ NOTES = {
     17: (
         "Back to the same spot. The opponent gets the ball at its 35 with two timeouts. Our chance of "
         "winning barely changes from up one to up two. Up three, a field goal can only tie us. The estimate "
-        "jumps from 52.3% to 72.4%.\n\nThis is one state in the model. To measure how often the correction "
-        "changes a result, we played both coaches from the same set of starts."
+        "jumps from 52.3% to 72.4%.\n\nThis is one state in the model. In the large tournament, half beat "
+        "lookahead-drive slightly head to head, 0.511 in Q2 and 0.506 in Q4, and gained a little against "
+        "empirical: 0.543 and 0.580 versus 0.537 and 0.576. Most of the gain came from planning one drive."
     ),
     18: (
-        "Start with the first row against the fitted NFL policy. At the end of Q4 the score moves from 0.576 "
-        "to 0.580. We also played the two planners directly against each other. The possession coach scored "
-        "0.489 in Q2 and 0.494 in Q4, with both 95% intervals below 0.50.\n\nThese are simulator results, and "
-        "against the fitted NFL policy the advantage held across 16 draws of the play outcome model. Next we "
-        "tried a different clock model and a longer game."
-    ),
-    19: (
-        "First we fitted play duration and the chance of going out of bounds separately for the final two "
+        "First, half_quarter_clock: we fitted play duration and the chance of going out of bounds separately for the final two "
         "minutes of Q2 and Q4. We kept the simulator fixed. Against half, both 95% intervals include 0.50. "
         "We used 240 Q2 starts and 193 Q4 starts, eight repetitions and both roles.\n\nThen we solved the "
         "second half from the final whistle back to kickoff. That gave us the value of receiving the "
         "second-half kickoff, so we could solve the first half without estimating win probability at "
-        "halftime. The full-game coach scored 0.500 against half in late Q4. We did not test that matchup in "
+        "halftime. That coach, game, scored 0.500 against half in late Q4. We did not test that matchup in "
         "late Q2.\n\nThe kickoff scores use a different opponent and more time to make decisions. For the last "
         "two minutes we kept half, and the next slides show what it calls."
     ),
-    20: (
+    19: (
         "Read down the 1:30 column. Down three, a field goal ties it and half opens short. Down seven, we "
         "need a touchdown and it goes deep. Up three, it runs. Each column starts a fresh drive at the same "
         "yard line.\n\nNow read across the top row. With only a minute left, even the team down three goes "
         "deep."
     ),
-    21: (
+    20: (
         "Short and deep passes average almost the same yards here. If we need a big gain before time runs "
         "out, we care about the chance of gaining 20. Going deep raises that chance from 5.6% to 16.1%. The "
         "sack risk rises from 0.8% to 15.4%.\n\nThis comparison holds the defense fixed at Prevent, which is "
         "also the defense with the least training data."
     ),
-    22: (
+    21: (
         "The dots show how often half chooses Prevent across 16 draws of the play outcome model. The rates "
         "vary from about 12% to 91%. Prevent accounts for less than one percent of training snaps, and many "
         "defensive labels are inferred.\n\nThe more stable result is the average value of having that option. "
         "Even the largest estimate across these draws is only 0.38 percentage points. I would be cautious "
         "about prescribing a frequency."
     ),
-    23: (
+    22: (
         "The offense labels explain more than the defense labels, although the offense labels use information from "
         "the play. In a simulated check, the defense labels recovered only part of the effect I planted.\n\n"
         "34,242 and 33,873 held-out snaps. The offense gain is optimistic, because short vs deep uses realized pass "
@@ -795,20 +866,21 @@ NOTES = {
         "proof that defense calls don't matter. On the right: a simulated test. I plant a known defense effect, refit"
         " with soft labels, and the soft labels recover only 53 to 76% of it."
     ),
-    24: (
+    23: (
         "Regret measures how much win probability the offense gives up in our model by choosing the observed "
         "call. We then check the actual play with a separate win probability model from nflverse.\n\nEach "
         "point of regret was associated with a 0.47 point smaller change in win probability. Fourth downs "
         "account for half the association. The run versus pass result is weak. These are observed games, so "
         "we never see what a different call would have done."
     ),
-    25: (
+    24: (
         "We started with a coach that copies NFL tendencies. Planning one drive earned most of the gain. "
         "Solving the other team's response fixed the value of that third point and gave us a small "
         "additional edge.\n\n On the sideline, I would ask what the opponent can still do with the time we "
         "leave. The simulations back that habit. The real games point us to fourth downs, although observed "
         "games cannot show that a different call would have won."
     ),
+    25: "Thank you. Happy to take questions.",
 }
 
 

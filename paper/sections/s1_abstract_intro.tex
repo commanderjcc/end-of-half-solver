@@ -29,30 +29,24 @@ football
 \section{Introduction}
 %======================================================================
 
-At the end of a half, both coaches know the clock, the score and each other's
-timeouts. What neither knows is the other's next play call: both commit
-before the snap. Between snaps with the clock running, either coach can call
-timeout, and if neither does, the offense sets the tempo. The offense can
-also kneel, spike or kick, and after a touchdown it can go for two. These
-choices interact: a timeout saved now changes which plays make sense later.
+Watching the game at the end of a half, can feel like watching the quarterback go into overdrive, somehow he seems to be able to march down the field at ease. In order to understand this better, I model the end of the half as a Markov Decision Process where both coaches are trying to maximize their win probability. 
 
-My template was Melville et al.'s study of baseball
+My work was inspired by Melville et al.'s study of baseball
 managers~\cite{melville2025}. They model baseball as a zero-sum stochastic
 game between managers, build approximate managers that plan over different
 horizons, rank them in a simulated tournament and compare their baseline
 strategy with real MLB decisions. I set out to do the same for the last two
-minutes of an NFL half. The main difference is timing. In baseball one
+minutes of an NFL half. The one large difference is decision timing. In baseball one
 manager acts and the other responds, but in football both play calls stay
-hidden until the snap, so I model each snap as a simultaneous game. I judge
-every coach in one fitted simulator, against a fitted NFL policy and against
+hidden until the snap, so I model each snap as a simultaneous subgame. I learn various coaching strategies against a fitted NFL policy and against
 each other. Several of my first coaches failed, and Fig.~\ref{fig:path}
 traces how each failure led to the next design.
 
-Fourth-down studies compare kicking with going for it in expected points or
+There have been lots of other people who have taken a stab at using game theory to optimize coaching decisions. Fourth-down studies compare kicking with going for it in expected points or
 win probability~\cite{carter1978,romer2006,brill2025}. They evaluate one
-offensive decision at a time. Biro and Walker solve a play-calling Markov
+offensive decision at a time. Biro and Walker are closest to my work where they solved a play-calling Markov
 decision process (MDP) for expected points and outline an extension with time
-and score for maximizing wins~\cite{biro2022}. Game-theoretic play calling has
+and score for maximizing wins~\cite{biro2022}. Game-theoretic play calling has also
 been studied in narrower settings: a mixed-strategy dynamic program for
 first-and-goal~\cite{boronico1999} and a test of run/pass equilibrium in NFL
 data~\cite{mcgarrity2010}. Among the studies I reviewed, none jointly
@@ -60,7 +54,7 @@ optimizes both coaches' play calls, timeouts, tempo and kicks through the end
 of an NFL half.
 
 Section~\ref{sec:sim} describes the simulator and Section~\ref{sec:game} the
-game. Section~\ref{sec:solve} explains how \half{} solves it,
+game. Section~\ref{sec:solve} explains how \half{} attempts to solve it,
 Section~\ref{sec:failures} covers the approaches that did not work, and
 Sections~\ref{sec:results} and~\ref{sec:validation} test \half{} in simulation
 and against real NFL calls.

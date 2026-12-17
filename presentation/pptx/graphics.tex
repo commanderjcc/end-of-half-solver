@@ -162,14 +162,14 @@
 % 6 Lookahead tournament, reports/README.md, Tournament
 \begin{tikzpicture}[x=0.86cm,y=1cm]
   \stripaxes{-0.65}
-  \srow{0}{One play vs empirical}{0.520}{0.513}{0.527}{0.554}{0.532}{0.575}{muted}
-  \srow{-0.65}{One drive vs empirical}{0.540}{0.533}{0.549}{0.566}{0.545}{0.588}{ink}
+  \srow{0}{\coach{lookahead-play} vs \coach{empirical}}{0.520}{0.513}{0.527}{0.554}{0.532}{0.575}{muted}
+  \srow{-0.65}{\coach{lookahead-drive} vs \coach{empirical}}{0.540}{0.533}{0.549}{0.566}{0.545}{0.588}{ink}
 \end{tikzpicture}
 % 7 MCTS against the fitted NFL coach, reports/tournament-final/table.md
 \begin{tikzpicture}[x=0.86cm,y=1cm]
   \stripaxes{-0.65}
-  \srow{0}{Rollouts vs empirical}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}
-  \srow{-0.65}{MCTS-EPA vs empirical}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{ink}
+  \srow{0}{\coach{MCTS-WP} vs \coach{empirical}}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}
+  \srow{-0.65}{\coach{MCTS-EPA} vs \coach{empirical}}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{ink}
 \end{tikzpicture}
 % 8 strip: half head to head. Top three rows and EPA possession vs empirical: large run. The rest: final tournament.
 \begin{tikzpicture}[x=0.8cm,y=1cm]
@@ -180,11 +180,11 @@
   \draw[rule] (9.9,0.45) -- (13.9,0.45);
   \srow{0}{\coach{\textbf{half}}}{0.543}{0.540}{0.546}{0.580}{0.570}{0.591}{kernel}\node[font=\footnotesize\bfseries,muted] at (10.9,0) {reference};\srun{0}{large}
   \srow{-0.4}{\coach{half\_exploit}}{0.548}{0.545}{0.551}{0.582}{0.572}{0.593}{good}\hres{-0.4}{tie}{tie}\srun{-0.4}{large}
-  \srow{-0.8}{WP possession}{0.537}{0.535}{0.539}{0.576}{0.566}{0.586}{ink}\hres{-0.8}{loss}{small}\srun{-0.8}{large}
+  \srow{-0.8}{\coach{lookahead-drive}}{0.537}{0.535}{0.539}{0.576}{0.566}{0.586}{ink}\hres{-0.8}{loss}{small}\srun{-0.8}{large}
   \srow{-1.2}{EPA possession}{0.530}{0.528}{0.533}{0.540}{0.533}{0.548}{ink}\hres{-1.2}{loss}{loss}\srun{-1.2}{both}
   \srow{-1.6}{EPA one-snap}{0.527}{0.520}{0.534}{0.517}{0.498}{0.537}{ink}\hres{-1.6}{loss}{loss}\srun{-1.6}{final}
-  \srow{-2.0}{MCTS-EPA}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{muted}\hres{-2.0}{loss}{loss}\srun{-2.0}{final}
-  \srow{-2.4}{MCTS, rollouts}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}\hres{-2.4}{loss}{loss}\srun{-2.4}{final}
+  \srow{-2.0}{\coach{MCTS-EPA}}{0.507}{0.494}{0.520}{0.527}{0.492}{0.562}{muted}\hres{-2.0}{loss}{loss}\srun{-2.0}{final}
+  \srow{-2.4}{\coach{MCTS-WP}}{0.475}{0.460}{0.489}{0.440}{0.398}{0.483}{muted}\hres{-2.4}{loss}{loss}\srun{-2.4}{final}
 \end{tikzpicture}
 % 9 strip: attempts to beat half, large run
 \begin{tikzpicture}[x=0.68cm,y=1cm]

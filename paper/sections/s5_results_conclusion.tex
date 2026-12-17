@@ -1,0 +1,88 @@
+\section{Tournament}
+\label{sec:results}
+%======================================================================
+
+The \emph{full-pool} run starts from the first snap at or under 2:00 of
+every eligible 2024 regular-season game (240 Q2 and 193 Q4
+starts). Each pairing plays every start 24 times from both seats with shared
+seeds. For one seat swap, coach $X$'s
+score against $Y$ is $S = \tfrac12[U_A(X\text{ as }A) + 1 - U_A(Y\text{ as
+}A)]$; 0.5 is even. We average over the 24 repetitions at each start and weight all starts equally. The \coach{empirical} coach replays NFL frequencies fitted
+on 2021--2023 for calls, fourth downs, tempo and timeouts.
+
+\begin{figure}[t]
+\centering
+\input{figures/forest}
+\caption{Full-pool run: paired scores with 95\% scenario-bootstrap
+intervals; 207{,}840 games. Left: all six coaches beat the NFL policy. Right:
+none beats \half{} head to head.}
+\label{fig:forest}
+\end{figure}
+
+\half{} scores 0.543 in Q2 and 0.580 in Q4 against the NFL policy, about 4
+and 8 WP points above even (Fig.~\ref{fig:forest}). Solving the possession
+gives most of this (\coach{possession}: 0.537, 0.576); solving the whole half
+adds a small but detectable edge (\coach{possession} loses to \half{}, 0.489
+and 0.494). \coach{half\_exploit} scores highest against the NFL policy,
+which it is built to exploit, and ties \half. Without Prevent, the solver
+loses slightly to \half{} in Q2 (0.496); \coach{rl} ties it.
+
+In Fig.~\ref{fig:drill}, the possession solver's opening call switches from short to deep near 1:15. On matched 2025 states,
+\half{} calls far more screens than NFL offenses before halftime (26\% vs 4\%
+with 61--90\,s left) and far more deep passes at the end of games (56\% vs
+24\% in the last 30\,s of Q4).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\columnwidth]{../presentation/figures/drill_q4_offense.pdf}
+\caption{Q4, down 3, first-and-10 at the own 25, two timeouts against three:
+offense win probability and first call by clock at the snap (possession
+tables). Dashed: without Prevent.}
+\label{fig:drill}
+\end{figure}
+
+%======================================================================
+\section{Do Real Calls That Agree Do Better?}
+\label{sec:validation}
+%======================================================================
+
+We scored 20{,}521 real end-of-half snaps from 2021--2025. An offensive call's \emph{regret} is the win probability it gives up
+against \half's equilibrium defense: $V^*(s) - u(a, \sigma^*)$, where
+$V^*(s)$ is the equilibrium value at $s$ and $u(a,\sigma^*)$ is call $a$'s value against defense mixture $\sigma^*$,
+computed from the pre-snap state; some observed call labels use information from the play itself. Regressing the play's nflverse WP change on
+regret, with state controls and game-clustered errors, each WP point of regret
+goes with a 0.47 [0.32, 0.62]-point smaller WP change
+(Fig.~\ref{fig:regret}). A slope of $-1$ is not expected: nflverse values
+historical play, \half{} optimized play. Fourth downs are
+11\% of snaps but carry half the association. For run and pass calls whose
+labels were recorded before the snap, the slope is only $-0.08$ [$-0.23$,
+$+0.08$]. A whole-game test like the baseball study's points the same way
+but is not significant: the team with lower mean regret on non-kneel snaps
+won 54.1\% of 492 Q4 games ($p = 0.08$).
+
+\begin{figure}[t]
+\centering
+\input{figures/regret}
+\caption{20{,}521 real plays binned by regret against \half: state-adjusted nflverse WP change
+relative to zero regret, with game-clustered 95\%
+intervals. A one-for-one slope is not expected (see text).}
+\label{fig:regret}
+\end{figure}
+
+%======================================================================
+\section{Limitations and Conclusion}
+%======================================================================
+
+The tournament depends on a simulator whose defensive effects are
+weakly identified. The kernel does not see the clock; in the last two minutes
+it predicts too few incompletions, so hurry-up offenses can lose too much time between snaps. The RL check tuned only offensive calls against a fixed
+opponent, Q2 still uses the leaf at halftime, and the real-game association is
+not causal.
+
+Modeling the last two minutes as a game gave \half, which beats a fitted
+NFL policy by 4--8 WP points in simulation; no tested coach showed a clear head-to-head
+advantage. Simultaneous calls needed matrix games. An accurate win-probability
+model made a poor terminal value for an optimizer, and solving the next
+possession fixed its close-lead errors. In an earlier Q4 tournament, maximizing expected points
+outscored \half{} but won less. Next steps are a clock-aware kernel and planning over posterior
+kernel draws.

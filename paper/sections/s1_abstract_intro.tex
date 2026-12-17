@@ -1,0 +1,57 @@
+\begin{abstract}
+We model the final two minutes of an NFL half as a finite-horizon, zero-sum
+stochastic game between two head coaches. A play-by-play simulator fitted to
+NFL data acts as chance. Following a recent study of baseball managers, we
+build several approximate ``AI coaches'' and compare them in paired
+simulations from real 2024 situations. Play calls at a snap are simultaneous,
+so each snap is a matrix game. Our main coach, \half, solves the possession
+games for all modeled score margins and both teams together by backward
+induction on the clock. It values a possession end by the solved value of the
+next possession, where an earlier coach used a learned win-probability model;
+in Q2 that model still values the halftime state. Against a fitted NFL
+policy, \half{} scores 0.543 in Q2 and 0.580 in Q4, about 4 and 8
+percentage points above even. No other coach we tested, including tree
+search, an expected-points objective, a variant that exploits the NFL policy
+and a reinforcement-learning refinement, shows a clear head-to-head advantage
+over it. On 20{,}521 real end-of-half snaps, after adjusting for the pre-snap state,
+offensive calls that give up more estimated win probability against \half's
+equilibrium defense go with smaller nflverse win-probability changes on the
+play. Half of this association comes from fourth downs, which are
+11\% of snaps.
+\end{abstract}
+
+\begin{IEEEkeywords}
+stochastic games, backward induction, minimax, sports analytics, American
+football
+\end{IEEEkeywords}
+
+%======================================================================
+\section{Introduction}
+%======================================================================
+
+At the end of a half, both sides know the clock, score and timeouts. At each
+snap, both coaches commit to a play call without seeing the other's. Between snaps with the
+clock running, either coach can call timeout; if neither does, the offense
+sets the tempo. The offense can also kneel, spike or kick, and after a
+touchdown it can go for two. We judge coaches in one fitted simulator, against a fitted NFL
+policy and against each other.
+
+Our template was Melville et al.'s study of baseball
+managers~\cite{melville2025}. They model baseball as a zero-sum
+stochastic game between managers, build approximate managers that
+plan over different horizons, rank them in a simulated tournament, and check
+the model against real games. We set out to do the same for the last two
+minutes of an NFL half. In baseball one manager acts and the other responds;
+in football both play calls are hidden until the snap, so we had to model
+each snap as a simultaneous game. Fig.~\ref{fig:path} shows the coaches we
+built, including the first choices that were wrong.
+
+Fourth-down studies compare kicking with going for it in expected points or
+win probability~\cite{carter1978,romer2006,brill2025}, treating the coach as
+a single agent. Biro and Walker solve a play-calling Markov decision process
+(MDP) but leave clock and score for future work~\cite{biro2022}.
+Game-theoretic play calling has been studied in narrower settings: a
+mixed-strategy dynamic program for first-and-goal \cite{boronico1999} and a
+test of run/pass equilibrium in NFL data~\cite{mcgarrity2010}. Among the
+studies we reviewed, none jointly optimizes both coaches' play calls,
+timeouts, tempo and kicks through the end of an NFL half.

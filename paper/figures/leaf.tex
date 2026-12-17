@@ -1,0 +1,16 @@
+% PR #13 description ("Margin separation" table): possession-solver value of the leader,
+% opponent's ball at its own 35, 1:00 left, Q4, timeouts 2-2; leaf + floor vs half.
+\begin{tikzpicture}
+\begin{axis}[papr, width=0.93\columnwidth, height=38mm,
+    ybar=1pt, bar width=9pt, ymin=30, ymax=92, ytick={30,50,70,90},
+    ymajorgrids, symbolic x coords={+1,+2,+3,+4}, xtick=data,
+    xlabel={lead of the defending team (1:00 left, offense at own 35, 2 timeouts each)},
+    ylabel={leader's WP (\%)}, enlarge x limits=0.16,
+    nodes near coords, nodes near coords style={font=\tiny, text=inkc, /pgf/number format/fixed, /pgf/number format/precision=0},
+    legend style={at={(0.5,1.03)}, anchor=south}, legend columns=2, legend cell align=left,
+    axis x line*=bottom, axis y line*=left]
+  \addplot[fill=chc!45, draw=none] coordinates {(+1,42.7) (+2,67.6) (+3,71.9) (+4,78.3)};
+  \addplot[fill=offc, draw=none] coordinates {(+1,52.2) (+2,52.3) (+3,72.4) (+4,80.6)};
+  \legend{WP leaf + kneel-out floor\quad, \coach{half} (plays the drive out)}
+\end{axis}
+\end{tikzpicture}

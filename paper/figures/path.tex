@@ -1,0 +1,25 @@
+\begin{tikzpicture}[
+    stage/.style={base, text width=31mm, minimum height=7mm, fill=white},
+    res/.style={base, text width=33mm, minimum height=7mm, font=\tiny},
+    good/.style={res, fill=keepc!12, draw=keepc},
+    bad/.style={res, fill=defc!12, draw=defc},
+    tie/.style={res, fill=chc!12, draw=chc},
+    node distance=2.2mm and 3mm]
+  \node[stage] (s1) {\textbf{1. One-snap lookahead}\\next snap scored by WP leaf};
+  \node[good, right=of s1] (o1) {beats NFL policy (Q2 0.52, Q4 0.57)};
+  \node[stage, below=of s1] (s2) {\textbf{2. Possession solver}\\drive ends scored by WP leaf};
+  \node[bad, right=of s2] (o2) {turns the ball over on downs to a leader who can kneel};
+  \node[stage, below=of s2] (s3) {\textbf{3. Patch the leaf}\\kneel-out floor, monotone fit};
+  \node[bad, right=of s3] (o3) {still prices +2 like +3; kicks the extra point after a TD from down 5};
+  \node[stage, below=of s3] (s4) {\textbf{4. Tree search (MCTS)}\\rollouts + Exp3, then EP + UCB};
+  \node[bad, right=of s4] (o4) {rollouts lose to NFL policy; EP version ties it, loses to \coach{half}};
+  \node[stage, below=of s4] (s5) {\textbf{5. Maximize points (EPA)}\\same solvers, EP payoff};
+  \node[bad, right=of s5] (o5) {most points, fewer Q4 wins: rarely kneels with a lead};
+  \node[stage, below=of s5, draw=keepc, line width=0.9pt] (s6) {\textbf{6. \coach{half}}\\solve the next possession};
+  \node[good, right=of s6] (o6) {beats NFL policy (Q2 0.543, Q4 0.580)};
+  \node[stage, below=of s6] (s7) {\textbf{7. Try to beat \coach{half}}\\no Prevent, exploit, RL step};
+  \node[tie, right=of s7] (o7) {ties or small losses head to head};
+  \foreach \a/\b in {s1/s2, s2/s3, s3/s4, s4/s5, s5/s6, s6/s7} \draw[arr] (\a) -- (\b);
+  \foreach \i in {1,...,7} \draw[chc, line width=0.4pt] (s\i) -- (o\i);
+  \draw[arr, chc, densely dashed] (o3.east) to[bend left=35] node[lab, right, align=left] {replace\\the leaf} (s6.east -| o6.east);
+\end{tikzpicture}

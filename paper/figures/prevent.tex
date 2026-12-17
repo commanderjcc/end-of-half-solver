@@ -1,0 +1,20 @@
+% reports/kernel-uncertainty/README.md, per-draw table (draws 1-16).
+\begin{tikzpicture}
+\begin{axis}[papr, width=\columnwidth, height=40mm,
+    xmin=0, xmax=100, ymin=-0.1, ymax=1.1, xmajorgrids, ymajorgrids,
+    xlabel={Prevent share of equilibrium defensive calls (\%)},
+    ylabel={value to defense (WP pts)},
+    legend style={at={(0.2,0.97)}, anchor=north west, fill=white, draw=chc!40}, legend cell align=left,
+    axis x line*=bottom, axis y line*=left]
+  \fill[chc!25] (axis cs:3,-0.1) rectangle (axis cs:6,1.1);
+  \node[font=\tiny, text=inkc, anchor=west, align=left] at (axis cs:7,0.95) {NFL\\labels};
+  \addplot[only marks, mark=*, mark size=1.5pt, offc] coordinates {
+    (18.0,.02) (60.1,.13) (45.7,.14) (39.7,.14) (72.8,.32) (32.8,.06) (41.4,.07) (17.2,-.01)
+    (90.6,.38) (18.4,.02) (71.8,.15) (20.2,.11) (16.5,.00) (65.7,.27) (47.5,.15) (64.8,.35)};
+  \addplot[only marks, mark=square*, mark size=1.4pt, defc] coordinates {
+    (21.9,.07) (63.8,.30) (58.0,.40) (46.0,.41) (81.2,.89) (36.9,.14) (32.8,.18) (15.5,-.01)
+    (89.0,.85) (12.5,.03) (68.6,.33) (22.5,.29) (17.3,.04) (69.7,.73) (59.2,.35) (67.5,1.00)};
+  \addplot[only marks, mark=*, mark size=2.6pt, draw=inkc, fill=none, line width=0.8pt] coordinates {(59.6,.15) (68.1,.35)};
+  \legend{Q2 draw, Q4 draw, fitted kernel}
+\end{axis}
+\end{tikzpicture}

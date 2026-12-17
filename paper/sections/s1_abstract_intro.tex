@@ -39,17 +39,18 @@ policy and against each other.
 Our template was Melville et al.'s study of baseball
 managers~\cite{melville2025}. They model baseball as a zero-sum
 stochastic game between managers, build approximate managers that
-plan over different horizons, rank them in a simulated tournament, and check
-the model against real games. We set out to do the same for the last two
+plan over different horizons, rank them in a simulated tournament, and compare
+their baseline strategy with real MLB decisions. We set out to do the same for the last two
 minutes of an NFL half. In baseball one manager acts and the other responds;
 in football both play calls are hidden until the snap, so we had to model
 each snap as a simultaneous game. Fig.~\ref{fig:path} shows the coaches we
 built, including the first choices that were wrong.
 
 Fourth-down studies compare kicking with going for it in expected points or
-win probability~\cite{carter1978,romer2006,brill2025}, treating the coach as
-a single agent. Biro and Walker solve a play-calling Markov decision process
-(MDP) but leave clock and score for future work~\cite{biro2022}.
+win probability~\cite{carter1978,romer2006,brill2025}, evaluating the offense's
+choice at a single decision. Biro and Walker solve a play-calling Markov decision
+process (MDP) for expected points and outline an extension with time and score
+for maximizing wins~\cite{biro2022}.
 Game-theoretic play calling has been studied in narrower settings: a
 mixed-strategy dynamic program for first-and-goal \cite{boronico1999} and a
 test of run/pass equilibrium in NFL data~\cite{mcgarrity2010}. Among the

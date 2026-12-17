@@ -4,7 +4,7 @@
   \node[off, right=of db, text width=13mm, minimum height=9mm] (ot) {Offense:\\timeout?};
   \node[def, right=of ot, text width=13mm, minimum height=9mm] (dt) {Defense:\\timeout?};
   \node[off, right=of dt, text width=22mm, minimum height=9mm] (tempo) {Offense tempo:\\hurry, normal or drain};
-  \node[chance, right=of tempo, text width=12mm] (run) {runoff\\(clock law)};
+  \node[chance, right=of tempo, text width=12mm] (run) {runoff model};
   \node[sim, right=6mm of run, text width=36mm, minimum height=13mm] (snap)
     {\textbf{Snap: both coaches call at once}\\[1pt]
      run, screen, short or deep\\
@@ -25,9 +25,9 @@
   \draw[arr] (tempo) -- (run);
   \draw[arr] (run) -- (snap);
   % Timeouts stop the clock: straight to the snap.
-  \draw[line width=0.5pt, draw=inkc] (ot.north) -- ++(0,3.5mm) coordinate (bus);
+  \coordinate (bus) at ([yshift=7mm]ot.north);
   \draw[line width=0.5pt, draw=inkc] (dt.north) -- (dt.north |- bus);
-  \draw[arr] (bus) -| node[lab, above, pos=0.25] {yes: timeout (after a delay) stops the clock} (snap.north);
+  \draw[arr] (ot.north) -- (bus) -| node[lab, above, pos=0.25] {yes: stops the clock} (snap.north);
   \draw[arr] (snap) -- (kern);
   \draw[arr] (kern) -- (end);
   \draw[arr] (end) -- node[lab, above] {TD} (try);
@@ -38,8 +38,8 @@
   \draw[arr] ([xshift=-2mm]end.south) -- ++(0,-3mm) -| node[lab, below, pos=0.25] {made FG} (kick.south);
   \draw[arr] ([xshift=2mm]end.south) -- ++(0,-6.5mm) -| node[lab, below, pos=0.25] {punt, missed FG or turnover} (ret.south);
   % Possession continues.
-  \draw[arr] (end.north) -- ++(0,3.5mm) -| node[lab, above, pos=0.2] {no, time left: next snap (if the clock stopped, straight to the snap)} (db.south);
-  \draw[arr, densely dashed] (opp.north) -- node[lab, left] {same game, next possession} ([yshift=-3.5mm]db.south);
+  \draw[arr] (end.north) -- ++(0,3.9mm) -| node[lab, above, pos=0.2] {no: if there is time left, play next snap} (db.south);
+  \draw[arr, densely dashed] (opp.north) -- node[lab, left] {} (db.south);
 
   % Legend.
   \matrix[below=11mm of kick.south, anchor=north, column sep=1.5mm, nodes={font=\tiny}] {

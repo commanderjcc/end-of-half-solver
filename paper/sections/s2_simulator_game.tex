@@ -133,6 +133,18 @@ blue is the recovery predicted in advance.}
 \label{fig:recovery}
 \end{figure}
 
+\begin{figure*}[t]
+\centering
+\input{figures/game_flow}
+\caption{One cycle of the end-of-half game. The clock subgame at a
+running-clock dead ball is sequential. The snap is a
+simultaneous matrix game, and chance resolves the play. After a touchdown the
+scoring team picks its try and, if time remains, the kicking team picks its
+kickoff; these boxes take the acting team's view. Any runoff or play can end
+the half at 0:00, after which only an untimed try remains.}
+\label{fig:flow}
+\end{figure*}
+
 Prevent defense is the most problematic. Identifying it is subjective and usually based on situation and defender depth which isn't captured by traditional personnel and alignment data. In the dataset, only 0.83\% of weighted
 training snaps (579 of 69{,}545) are labeled as prevent, which results in 14 of 28 offense-by-field-band
 cells empty. Table~\ref{tab:prevent} shows what the fitted kernel predicts
@@ -163,18 +175,6 @@ Incomplete & 19\% & 36\% & 35\% \\
 \section{The Game}
 \label{sec:game}
 %======================================================================
-
-\begin{figure*}[t]
-\centering
-\input{figures/game_flow}
-\caption{One cycle of the end-of-half game. The clock subgame at a
-running-clock dead ball is sequential. The snap is a
-simultaneous matrix game, and chance resolves the play. After a touchdown the
-scoring team picks its try and, if time remains, the kicking team picks its
-kickoff; these boxes take the acting team's view. Any runoff or play can end
-the half at 0:00, after which only an untimed try remains.}
-\label{fig:flow}
-\end{figure*}
 
 \subsection{Players and payoffs}
 

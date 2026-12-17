@@ -17,7 +17,6 @@
 \definecolor{kerntxt}{HTML}{BB5300}
 \definecolor{goodsoft}{HTML}{EEF3EA}
 \definecolor{charttrack}{HTML}{DCDDDC}
-\definecolor{slidenumber}{HTML}{91AE90}
 \definecolor{subtitle}{HTML}{D3E3D2}
 \definecolor{byline}{HTML}{B9D1B7}
 \definecolor{light}{HTML}{C9DCC8}
@@ -74,7 +73,6 @@
     \ifnum\value{framenumber}>1
       \fill[dkgreen] (0,0) rectangle (13.334,0.9);
       \DeckText{0.5}{0}{12.333}{0.9}{28}{white}{l}{middle}{\textbf{\insertframetitle}}
-      \DeckText{12.233}{6.95}{0.8}{0.4}{16}{slidenumber}{r}{top}{\textbf{\insertframenumber}}
     \fi
 }{%
   \end{tikzpicture}
@@ -271,7 +269,7 @@
   \begin{deckcanvas}
     \DeckCard{0.6}{1.3}{12.1}{3.9}
     \DeckFigure{0.75}{1.45}{11.8}{3.6}{pptx/graphics}{3}
-    \DeckTakeaway{5.4}{A hierarchical Bayesian ANOVA lets sparse call pairs borrow strength.}
+    \DeckTakeaway{5.4}{The hierarchical Bayesian ANOVA model helps deal with call sparsity}
   \end{deckcanvas}
   \note{
     Some pairs of calls barely show up in the data. I fit them together so those sparse matchups
@@ -283,34 +281,6 @@
     defense soft label. Empty cells, like most of Prevent, shrink toward the main effects.
     That's regularization, not evidence. The touchdown tail is censored: a play scores when its
     gain reaches the goal line. Fit with NumPyro NUTS, 4 chains of 1,000 draws, no divergences.
-  }
-\end{frame}
-
-\begin{frame}[plain]{Defense Labels Add Little}
-  \begin{deckcanvas}
-    \DeckTakeaway{1.1}{Offense calls carry the signal, but pass-depth labels use play outcomes.}
-    \DeckCard{0.6}{1.85}{6.2}{3.2}
-    \DeckCardHeader{0.6}{1.85}{6.2}{Log score, nats per snap (higher is better)}
-    \DeckTable{0.75}{2.47}{0.46}{16}{l/3.3,r/1.3,r/1.3}
-    \DeckRow{goodsoft}{{\textbf{}}, {\textbf{2024}}, {\textbf{2025}}}
-    \DeckRow{white}{{field position only}, {−2.613}, {−2.605}}
-    \DeckRow{white}{{+ offense call}, {−2.321}, {−2.346}}
-    \DeckRow{white}{{+ defense label (full)}, {−2.317}, {−2.341}}
-    \DeckRow{white}{{\textbf{defense gain}}, {\textcolor{kerntxt}{\textbf{+0.004}}}, {\textcolor{kerntxt}{\textbf{+0.005}}}}
-    \DeckCard{7.1}{1.85}{5.6}{4.9}
-    \DeckCardHeader{7.1}{1.85}{5.6}{Soft labels recover 53 to 76\%}
-    \DeckFigure{7.25}{2.37}{5.3}{4.23}{figures/recovery_slopes}{1}
-  \end{deckcanvas}
-  \note{
-    The offense labels explain more than the defense labels, although the offense labels use
-    information from the play. In a simulated check, the defense labels recovered only part of
-    the effect I planted.
-
-    34,242 and 33,873 held-out snaps. The offense gain is optimistic, because short vs deep uses
-    realized pass depth, a play outcome. The defense gain is small, but that is a statement
-    about the inferred labels, not proof that defense calls don't matter. On the right: a
-    simulated test. I plant a known defense effect, refit with soft labels, and the soft labels
-    recover only 53 to 76\% of it.
   }
 \end{frame}
 
@@ -380,18 +350,12 @@
   }
 \end{frame}
 
-\begin{frame}[plain]{The Baseline Coach Copies NFL Calls}
+\begin{frame}[plain]{Empirical}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{We gave both coaches the same situations and switched sides.}
+    \DeckTakeaway{1.33}{What do NFL coaches do in similar situations?}
     \DeckCard{0.6}{1.95}{12.1}{1.55}
     \DeckCardHeader{0.6}{1.95}{12.1}{The baseline coach, empirical}
     \DeckText{0.75}{2.47}{11.8}{0.88}{18}{ink}{l}{top}{Given the score, clock and field position, this coach samples plays from fitted NFL tendencies. It also copies how teams use timeouts and manage the clock.}
-    \DeckCard{0.6}{3.85}{5.9}{2}
-    \DeckCardHeader{0.6}{3.85}{5.9}{Second quarter}
-    \DeckText{0.75}{4.37}{5.6}{1.33}{18}{ink}{l}{top}{At halftime, each team gets its estimated probability of winning the game.}
-    \DeckCard{6.8}{3.85}{5.9}{2}
-    \DeckCardHeader{6.8}{3.85}{5.9}{Fourth quarter}
-    \DeckText{6.95}{4.37}{5.6}{1.33}{18}{ink}{l}{top}{A win earns 1, a tie earns ½ and a loss earns 0. Across both sides, 0.50 is even.}
   \end{deckcanvas}
   \note{
     Our first coach copies what teams tend to do. We call it empirical. It samples calls, tempo
@@ -404,15 +368,9 @@
   }
 \end{frame}
 
-\begin{frame}[plain]{First We Looked One Play Ahead}
+\begin{frame}[plain]{One Play Lookahead}
   \begin{deckcanvas}
     \DeckTakeaway{1.1}{For each pair of calls, we ask how likely we are to win after the next play.}
-    \DeckCard{0.6}{1.9}{5.9}{2.25}
-    \DeckCardHeader{0.6}{1.9}{5.9}{If we complete a short pass}
-    \DeckText{0.75}{2.42}{5.6}{1.58}{18}{ink}{l}{top}{We might gain six yards, but the clock keeps running and we have less time for the next play.}
-    \DeckCard{6.8}{1.9}{5.9}{2.25}
-    \DeckCardHeader{6.8}{1.9}{5.9}{If the pass falls incomplete}
-    \DeckText{6.95}{2.42}{5.6}{1.58}{18}{ink}{l}{top}{We lose a down and gain no yards, but the clock stops and we keep that time.}
     \DeckCard{0.6}{4.5}{12.1}{1.75}
     \DeckCardHeader{0.6}{4.5}{12.1}{How we choose the call}
     \DeckText{0.75}{5.02}{11.8}{1.08}{18}{ink}{l}{top}{We average the estimated win probability (WP) over all outcomes for each matchup. Then we solve the play-calling game and choose our play.}
@@ -447,15 +405,11 @@
   }
 \end{frame}
 
-\begin{frame}[plain]{Looking Ahead Beat the NFL Baseline}
+\begin{frame}[plain]{Look Ahead Beat the NFL Baseline}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{Both coaches beat the fitted NFL coach in both quarters.}
     \DeckCard{0.6}{1.85}{12.1}{3.1}
     \DeckFigure{0.75}{2}{11.8}{2.4}{pptx/graphics}{6}
     \DeckText{0.75}{4.45}{11.8}{0.3}{12}{muted}{l}{top}{100 starts per quarter, 4 repetitions in both roles. Bars show 95\% confidence intervals. An even matchup scores 0.50.}
-    \DeckCard{0.6}{5.15}{12.1}{1.5}
-    \DeckCardHeader{0.6}{5.15}{12.1}{One drive against one play}
-    \DeckText{0.75}{5.67}{11.8}{0.83}{18}{ink}{l}{top}{Head to head, the drive coach had an edge in Q2 (0.517). In Q4 the result was too close to call (0.506).}
   \end{deckcanvas}
   \note{
     These are scores against the same fitted NFL coach in our first tournament. We also put the
@@ -469,13 +423,9 @@
 
 \begin{frame}[plain]{Tree Search Found No Clear Edge}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{MCTS followed the ball across drives, with 512 simulations per decision.}
     \DeckCard{0.6}{1.85}{12.1}{3.1}
-    \DeckFigure{0.75}{2}{11.8}{2.4}{pptx/graphics}{7}
-    \DeckText{0.75}{4.45}{11.8}{0.3}{12}{muted}{l}{top}{60 starts per quarter, 2 repetitions in both roles. Bars show 95\% confidence intervals. An even matchup scores 0.50.}
-    \DeckCard{0.6}{5.15}{12.1}{1.5}
-    \DeckCardHeader{0.6}{5.15}{12.1}{Two ways to evaluate a branch}
-    \DeckText{0.75}{5.67}{11.8}{0.83}{18}{ink}{l}{top}{Random rollouts lost to the fitted NFL coach. Using expected points at the edge of the tree (MCTS-EPA) left no clear winner in either quarter.}
+    \DeckFigure{0.636}{1.965}{12.004}{2.590}{pptx/graphics}{7}
+    \DeckText{0.75}{4.5556}{11.8}{0.3}{12}{muted}{l}{top}{60 starts per quarter, 2 repetitions in both roles. Bars show 95\% confidence intervals. An even matchup scores 0.50.}
   \end{deckcanvas}
   \note{
     At each decision we build a tree of possible plays in the simulator. The first version
@@ -490,14 +440,14 @@
 
 \begin{frame}[plain]{The Fitted Estimate Overvalues a Two-Point Lead}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{Q4, 1:00 left. They have the ball at their 35. Both teams have two timeouts.}
+    \DeckTakeaway{1.1}{1:00 left, 1st and 10 at the 35. Both teams have two timeouts:}
     \DeckCard{0.6}{1.9}{12.1}{2.4}
     \DeckTable{0.75}{2.05}{0.67}{18}{l/4.6,r/1.8,r/1.8,r/1.8,r/1.8}
     \DeckRow{goodsoft}{{\textbf{Our lead in Q4}}, {\textbf{+1}}, {\textbf{+2}}, {\textbf{+3}}, {\textbf{+4}}}
     \DeckRow{white}{{WP at possession change}, {\textcolor{kerntxt}{\textbf{42.7\%}}}, {\textcolor{kerntxt}{\textbf{67.6\%}}}, {71.9\%}, {78.3\%}}
     \DeckCard{0.6}{4.65}{12.1}{1.55}
     \DeckCardHeader{0.6}{4.65}{12.1}{The jump comes one point too early}
-    \DeckText{0.75}{5.17}{11.8}{0.88}{18}{ink}{l}{top}{Going from +1 to +2 adds 24.9 percentage points. A field goal still beats us either way.}
+    \DeckText{0.75}{5.17}{11.8}{0.88}{18}{ink}{l}{top}{Going from +1 to +2 adds 24.9 percentage points, this doesn’t make sense since a field goal still beats us either way.}
   \end{deckcanvas}
   \note{
     Ask the room which extra point they would rather have. A field goal beats us if we lead by
@@ -577,9 +527,8 @@
   }
 \end{frame}
 
-\begin{frame}[plain]{Separate Clocks for Q2 and Q4, Then a Full Game}
+\begin{frame}[plain]{Can we beat half?}
   \begin{deckcanvas}
-    \DeckTakeaway{1.1}{Neither change gave us a clear edge over half in the late situations we tested.}
     \DeckCard{0.6}{1.85}{5.9}{2.2}
     \DeckCardHeader{0.6}{1.85}{5.9}{Split the clock model by quarter}
     \DeckText{0.75}{2.37}{5.6}{1.53}{18}{ink}{l}{top}{We fitted play duration and out-of-bounds rates separately for Q2 and Q4. Against half, the split coach scored 0.501 in Q2 and 0.498 in Q4.}
@@ -605,7 +554,7 @@
   }
 \end{frame}
 
-\begin{frame}[plain]{At 1:30, the Score Changes the First Call}
+\begin{frame}[plain]{Half produces reasonable strategies}
   \begin{deckcanvas}
     \DeckTakeaway{1.1}{Q4, first and 10 at our 25. We have two timeouts and they have three.}
     \DeckCard{0.6}{1.85}{12.1}{4.5}
@@ -678,6 +627,33 @@
     The more stable result is the average value of having that option. Even the largest estimate
     across these draws is only 0.38 percentage points. I would be cautious about prescribing a
     frequency.
+  }
+\end{frame}
+
+\begin{frame}[plain]{Defense Labels Add Little}
+  \begin{deckcanvas}
+    \DeckCard{0.6}{1.85}{6.2}{3.2}
+    \DeckCardHeader{0.6}{1.85}{6.2}{Log score, nats per snap (higher is better)}
+    \DeckTable{0.75}{2.47}{0.46}{16}{l/3.3,r/1.3,r/1.3}
+    \DeckRow{goodsoft}{{\textbf{}}, {\textbf{2024}}, {\textbf{2025}}}
+    \DeckRow{white}{{field position only}, {−2.613}, {−2.605}}
+    \DeckRow{white}{{+ offense call}, {−2.321}, {−2.346}}
+    \DeckRow{white}{{+ defense label (full)}, {−2.317}, {−2.341}}
+    \DeckRow{white}{{\textbf{defense gain}}, {\textcolor{kerntxt}{\textbf{+0.004}}}, {\textcolor{kerntxt}{\textbf{+0.005}}}}
+    \DeckCard{7.1}{1.85}{5.6}{4.9}
+    \DeckCardHeader{7.1}{1.85}{5.6}{Soft labels recover 53 to 76\%}
+    \DeckFigure{7.25}{2.37}{5.3}{4.23}{figures/recovery_slopes}{1}
+  \end{deckcanvas}
+  \note{
+    The offense labels explain more than the defense labels, although the offense labels use
+    information from the play. In a simulated check, the defense labels recovered only part of
+    the effect I planted.
+
+    34,242 and 33,873 held-out snaps. The offense gain is optimistic, because short vs deep uses
+    realized pass depth, a play outcome. The defense gain is small, but that is a statement
+    about the inferred labels, not proof that defense calls don't matter. On the right: a
+    simulated test. I plant a known defense effect, refit with soft labels, and the soft labels
+    recover only 53 to 76\% of it.
   }
 \end{frame}
 

@@ -1,6 +1,6 @@
 # Where every number in the deck comes from
 
-**This file refers to `main.pptx`**, the talk deck built by `pptx/build_pptx.py`. Frame numbers follow the 25-slide talk. The Beamer version follows the same coaching story from slide 11. Abbreviations:
+**This file refers to `main.pptx`**, the talk deck built by `pptx/build_pptx.py`. Frame numbers follow the 25-slide talk. The Beamer version follows the same coaching story from slide 10. Abbreviations:
 
 - **R** = `reports/README.md` in this repo (main at 60c28f0).
 - **PR #n** = description of `commanderjcc/end-of-half-solver` PR #n (`gh pr view n`).
@@ -27,29 +27,29 @@ Figures copied from football-mdp come from `poster/figures/*.pdf` at football-md
 | 3 | State including the second-half kickoff receiver in Q2, actions, tempo/timeout order, Q4 1/½/0 and Q2 halftime-WP payoff, ≤2:00 scenarios | R "The game", "Tournament" |
 | 4 | Transition pipeline (pre-snap foul → kernel → live foul → administration → clock) | P "Problem Statement" |
 | 4 | *(notes)* Side models; 8,261 punts | M §4 table |
-| 5 | Title "Defense Calls Are Mostly Inferred" (figure: defense calls are inferred for most snaps); 172,696 snaps, 1,424 games, 2021–25; label sources; fit 2022–23 / validate 2024 / test 2025 | M §1; P "Data"; figure `label_sources.pdf` |
+| 5 | Title "Inferred Calls" (figure: defense calls are inferred for most snaps); 172,696 snaps, 1,424 games, 2021–25; label sources; fit 2022–23 / validate 2024 / test 2025 | M §1; P "Data"; figure `label_sources.pdf` |
 | 5 | *(notes)* Offense: screen imputer, short/deep from latent first-read depth (retrospective timing); defense: three-class imputer, Prevent from late-half context + alignment | M §1–2 |
 | 5 | *(notes)* Prevent film check 82% precision, 74% recall on 40 selected plays | M §2 |
-| 6 | Title "Sparse Matchups Share Information" (partial pooling); ANOVA formula, 4×4×7 factors, HalfNormal(1) spreads, 5 mechanisms, 17 gain bins on −99…+99, censored TD/safety tail; weighted log-likelihoods over 16 pairs, weight = offense × defense soft label; (notes) NUTS 4 × 1,000 draws, no divergences | M §3; P "Yardage Model"; football-mdp `docs/kernel.md` |
-| 7 | Title "Defense Labels Add Little": the gain measures inferred labels, attenuated per the recovery panel. Take line: pass-depth labels use realized depth (a play outcome). Log scores −2.6133/−2.3208/−2.3165 (2024) and −2.6051/−2.3463/−2.3412 (2025), rounded; defense gain 0.00427 / 0.00511; 34,242 / 33,873 snaps; offense gain optimistic (realized depth) | M §5 |
-| 7 | Soft labels recover 53–76% of true defense effects | P "Identifiability"; M §2; figure `recovery_slopes.pdf` |
-| 8 | Component calibration figure | `easy_scorecard.pdf` (P "Components") |
-| 8 | Clock runoff CRPS 2.92 s vs 6.08 s for the 30 s placeholder, all 2025 running- and ready-restart snaps | football-mdp `reports/between-play-clock/results.md`; M §4. (Removed the 99.5% "next state" callout: a rules-engine match, deleted from the current poster, football-mdp b263a57.) |
-| 8 notes | Last 2:00: 2–4 pp too few incompletions; Q2 OOB under-predicted (the old "late clock" slide, now in the notes; its figure is no longer shown) | M §5; P "Calibration"; figure `end_of_half.pdf` |
-| 9 | Simultaneous 4×4 scrimmage game, Shapley and Snow support, separate kneel/spike/FG/punt options unaffected by defense | R "The game", "AI coaches"; BT §2 |
-| 10 | Title "The Clock Multiplies Football States" (no baseball state count is compared; B §1 gives none); "running-clock dead balls" matches frame 3; 127k states per second × 121 clock values (0:00 to 2:00), per possession table; *(notes)* 182 tables ≈ 4 CPU-hours for the original two-coach benchmark across margins and halftime receivers; tie = ½, no overtime | R "AI coaches" |
-| 11 | Empirical call, tempo and timeout frequencies, both seats, Q2 halftime WP and Q4 win/tie/loss scoring | R “AI coaches”, LR protocol |
-| 12 | One-play WP lookahead includes the clock decision before the next snap. | R “AI coaches” |
-| 13 | Backward recursion and the possession-end WP estimate with a kneel-out floor | R, possession solver |
-| 14 | First tournament, one play vs empirical 0.520/0.554, one drive vs empirical 0.540/0.566. Drive vs one play 0.517 [0.509, 0.524] and 0.506 [0.487, 0.526]. | R “Tournament”, `reports/tournament/` |
-| 15 | Rollout MCTS and MCTS-EPA, 512 simulations per decision, 60 starts × 2 reps per quarter. Intervals condition on the fitted simulator. | FT |
-| 16, 18 | Opponent at own 35 with 1:00 and two timeouts each. Leads +1 through +4, leaf 42.7/67.6/71.9/78.3%, half 52.2/52.3/72.4/80.6%. The leaf jump from +1 to +2 is 24.9 percentage points. | PR #13 |
-| 17 | Margin caps ±16 Q4 and ±14 Q2, second-half receiver, 20 yards to go, penalties simulated only | R, half solver and tournament settings |
-| 19 | `half` vs empirical 0.543/0.580. Against possession, 1 − 0.48946 and 1 − 0.49369 yield 0.511/0.506. Possession vs empirical 0.537/0.576. Edge over empirical in 16 draws. | LR `table.md`, KU |
-| 20 | Quarter-specific clocks vs half, Q2 0.5012 [0.4995, 0.5031], Q4 0.4982 [0.4956, 0.5008]. | [PR #34](https://github.com/commanderjcc/end-of-half-solver/pull/34), job 16405658 |
-| 20 | Full game (`game`) vs half in late Q4 0.500 [0.500, 0.501]. Against empirical from opening and second-half kickoffs 0.750 and 0.642. | R “Whole game”, `reports/whole-game/summary.json` |
-| 21 | `half` first-snap offense call, Q4, 1st & 10 own 25, offense 2 and defense 3 timeouts (`snap_decision(..., 2, 3)` in `scripts/insights.py`), at 2:00/1:30/1:00/0:45/0:30/0:20/0:10/0:05: down 3 short, short, then deep; down 7 short then deep; up 3 run through 0:20, kneel at 0:10/0:05 (all pure) | I `first_and_ten_own_25_timeouts_2_3` (`Q4 -3`, `Q4 -7`, `Q4 +3`) |
-| 22 | Fitted outcomes vs Prevent at own 25, including 13 weighted screen snaps. Screen rate 26.4% vs 3.8% in Q2 with 61 to 90 seconds, deep 88.0% vs 31.3% in Q4 down 9+. | I |
-| 23 | Prevent share across 16 draws, 12.5% to 90.6%. Mean defensive value +0.15/+0.35 WP points, at most 0.38 across draws. Training share 0.83%. | KU, I, R |
+| 6 | Title "Model Architecture" (partial pooling); ANOVA formula, 4×4×7 factors, HalfNormal(1) spreads, 5 mechanisms, 17 gain bins on −99…+99, censored TD/safety tail; weighted log-likelihoods over 16 pairs, weight = offense × defense soft label; (notes) NUTS 4 × 1,000 draws, no divergences | M §3; P "Yardage Model"; football-mdp `docs/kernel.md` |
+| 7 | Component calibration figure | `easy_scorecard.pdf` (P "Components") |
+| 7 | Clock runoff CRPS 2.92 s vs 6.08 s for the 30 s placeholder, all 2025 running- and ready-restart snaps | football-mdp `reports/between-play-clock/results.md`; M §4. (Removed the 99.5% "next state" callout: a rules-engine match, deleted from the current poster, football-mdp b263a57.) |
+| 7 notes | Last 2:00: 2–4 pp too few incompletions; Q2 OOB under-predicted (the old "late clock" slide, now in the notes; its figure is no longer shown) | M §5; P "Calibration"; figure `end_of_half.pdf` |
+| 8 | Simultaneous 4×4 scrimmage game, Shapley and Snow support, separate kneel/spike/FG/punt options unaffected by defense | R "The game", "AI coaches"; BT §2 |
+| 9 | Title "Football has a lot of States" (no baseball state count is compared; B §1 gives none); "running-clock dead balls" matches frame 3; 127k states per second × 121 clock values (0:00 to 2:00), per possession table; *(notes)* 182 tables ≈ 4 CPU-hours for the original two-coach benchmark across margins and halftime receivers; tie = ½, no overtime | R "AI coaches" |
+| 10 | Empirical call, tempo and timeout frequencies, both seats | R “AI coaches”, LR protocol |
+| 11 | One-play WP lookahead includes the clock decision before the next snap. | R “AI coaches” |
+| 12 | Backward recursion and the possession-end WP estimate with a kneel-out floor | R, possession solver |
+| 13 | First tournament, one play vs empirical 0.520/0.554, one drive vs empirical 0.540/0.566. Drive vs one play 0.517 [0.509, 0.524] and 0.506 [0.487, 0.526]. | R “Tournament”, `reports/tournament/` |
+| 14 | Rollout MCTS and MCTS-EPA, 512 simulations per decision, 60 starts × 2 reps per quarter. Intervals condition on the fitted simulator. | FT |
+| 15, 17 | Opponent at own 35 with 1:00 and two timeouts each. Leads +1 through +4, leaf 42.7/67.6/71.9/78.3%, half 52.2/52.3/72.4/80.6%. The leaf jump from +1 to +2 is 24.9 percentage points. | PR #13 |
+| 16 | Margin caps ±16 Q4 and ±14 Q2, second-half receiver, 20 yards to go, penalties simulated only | R, half solver and tournament settings |
+| 18 | `half` vs empirical 0.543/0.580. Against possession, 1 − 0.48946 and 1 − 0.49369 yield 0.511/0.506. Possession vs empirical 0.537/0.576. Edge over empirical in 16 draws. | LR `table.md`, KU |
+| 19 | Quarter-specific clocks vs half, Q2 0.5012 [0.4995, 0.5031], Q4 0.4982 [0.4956, 0.5008]. | [PR #34](https://github.com/commanderjcc/end-of-half-solver/pull/34), job 16405658 |
+| 19 | Full game (`game`) vs half in late Q4 0.500 [0.500, 0.501]. Against empirical from opening and second-half kickoffs 0.750 and 0.642. | R “Whole game”, `reports/whole-game/summary.json` |
+| 20 | `half` first-snap offense call, Q4, 1st & 10 own 25, offense 2 and defense 3 timeouts (`snap_decision(..., 2, 3)` in `scripts/insights.py`), at 2:00/1:30/1:00/0:45/0:30/0:20/0:10/0:05: down 3 short, short, then deep; down 7 short then deep; up 3 run through 0:20, kneel at 0:10/0:05 (all pure) | I `first_and_ten_own_25_timeouts_2_3` (`Q4 -3`, `Q4 -7`, `Q4 +3`) |
+| 21 | Fitted outcomes vs Prevent at own 25, including 13 weighted screen snaps. Screen rate 26.4% vs 3.8% in Q2 with 61 to 90 seconds, deep 88.0% vs 31.3% in Q4 down 9+. | I |
+| 22 | Prevent share across 16 draws, 12.5% to 90.6%. Mean defensive value +0.15/+0.35 WP points, at most 0.38 across draws. Training share 0.83%. | KU, I, R |
+| 23 | Title "Defense Labels Add Little": the gain measures inferred labels, attenuated per the recovery panel. Log scores −2.6133/−2.3208/−2.3165 (2024) and −2.6051/−2.3463/−2.3412 (2025), rounded; defense gain 0.00427 / 0.00511; 34,242 / 33,873 snaps; offense gain optimistic (realized depth) | M §5 |
+| 23 | Soft labels recover 53–76% of true defense effects | P "Identifiability"; M §2; figure `recovery_slopes.pdf` |
 | 24 | 20,521 snaps, 0.47 [0.32, 0.62] smaller nflverse WP change per regret point. Fourth downs account for 11% of snaps and 50% of the association. | RG |
-| 25 | Simulation scores, 1:30 first calls and fourth-down association | Slides 19, 21 and 24 |
+| 25 | Simulation scores, 1:30 first calls and fourth-down association | Slides 18, 20 and 24 |

@@ -1,9 +1,9 @@
-\section{Solving It}
+\section{Solving the Game}
 \label{sec:solve}
 %======================================================================
 
 \textbf{Backward induction on the clock.} Every scrimmage play takes at
-least one second, so the clock orders the recursion. We plan on a one-second grid,
+least one second, so the clock orders the recursion. I plan on a one-second grid,
 splitting scrimmage-play and runoff durations between adjacent seconds to
 keep their means. Within a possession the margin is fixed and every score or change
 of possession ends it, so a possession's state is
@@ -11,30 +11,37 @@ $(t, y, d, g, \tau_O, \tau_D)$. With distance capped at 20 yards, each table
 (one per margin, and in Q2 per second-half receiver) has
 $99\cdot4\cdot20\cdot16\approx127{,}000$ snap-value entries per second, from 2:00
 down to a terminal row at 0:00. Margins beyond $\pm16$ (Q4) or $\pm14$ (Q2) are
-planned at the cap. Nothing is sampled within a snap: the planner computes expected values by summing over the discretized play outcomes. The planner ignores
-penalties, which the tournament's full simulator includes.
+planned at the cap. The planner samples nothing: it sums over the discretized play outcomes to
+get expected values. It also ignores penalties, which the full simulator used
+in the tournament includes.
 
-\textbf{Matrix games at scale.} We solve the $4\times4$ scrimmage games in batches. We shift each game's payoffs to be positive. By Shapley and
+\textbf{Matrix games at scale.} I solve the $4\times4$ scrimmage games in batches,
+after shifting each game's payoffs to be positive. By Shapley and
 Snow~\cite{shapleysnow1950}, the game then has an optimal pair given by a
 nonsingular square submatrix $K$, with shifted value
 $v = \det K / (\mathbf 1^\top \operatorname{adj}K\,\mathbf 1)$. The offense
 mixes in proportion to the column sums of $\operatorname{adj}K$, the defense
-to its row sums. For each table and clock second, we check all games for pure saddle points first. For unresolved games we try the submatrix accepted for the same state one second closer to 0:00, then square submatrices in increasing size, accepting valid mixtures that pass both best-response checks. A linear program solves only games left
-over through numerical degeneracy.
+to its row sums. For each table and clock second, I first check every game for a pure saddle
+point. For the rest I try the submatrix accepted for the same state one second
+closer to 0:00, then square submatrices in increasing size, and accept the
+first valid mixtures that pass both best-response checks. A linear program
+solves only the few games that numerical degeneracy leaves over.
 
-\textbf{From one possession to the whole half.} Like the baseball paper's
-pseudo-full-game manager, \coach{possession} reduces the planning problem. It solves the current possession
-by backward induction and values a possession end with time left by a
-learned win-probability ``leaf'' (log loss 0.409 in the last two minutes of halves
-in 2025, against 0.413 for nflverse), subject to a kneel-out floor
-(Section~\ref{sec:failures}). \half{} drops the leaf in Q4. It solves
-all margins and both teams together and values a
-possession end with time left by the next offense's solved first-down
-value. The next offense is usually the opponent, and then the team that
-had the ball gets one minus that value (Fig.~\ref{fig:half}). A zero-second punt
-would make two tables at the same second depend on each other, so \half{}
-charges every punt at least one second. In Q2 the leaf survives only as the
-halftime payoff.
+\textbf{From one possession to the whole half.} My first table solver,
+\coach{possession}, shrinks the problem the way the baseball paper's
+pseudo-full-game manager does. It solves only the current possession by
+backward induction. When the possession ends with time left, it reads the
+value from a learned win-probability ``leaf'' (log loss 0.409 in the last two
+minutes of halves in 2025, against 0.413 for nflverse), subject to a kneel-out
+floor (Section~\ref{sec:failures}).
+
+\half{} removes the leaf from Q4 entirely and keeps it in Q2 only as the
+halftime payoff. It solves all margins and both teams together, and values a
+possession end with time left by the next offense's solved first-down value.
+The next offense is usually the opponent, in which case the team that had the
+ball gets one minus that value (Fig.~\ref{fig:half}). A zero-second punt would
+make two tables at the same second depend on each other, so \half{} charges
+every punt at least one second.
 
 \begin{figure}[t]
 \centering

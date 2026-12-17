@@ -1,0 +1,28 @@
+\begin{tikzpicture}[node distance=3mm and 4mm]
+  % One scrimmage transition, s_t -> s_{t+1}: top row left to right, then back.
+  \node[base, fill=keepc!10, draw=keepc!80!black, text width=12mm, minimum height=7mm] (st) {state $s_t$,\\calls $(o,d)$};
+  \node[plain, fill=offc!8, right=of st, text width=11mm, minimum height=7mm] (pre) {pre-snap\\foul?};
+  \node[base, fill=defc!14, draw=defc!80!black, line width=0.8pt, right=of pre, text width=13mm, minimum height=7mm] (ker) {\textbf{scrimmage}\\\textbf{kernel}};
+  \node[plain, fill=offc!8, right=of ker, text width=11mm, minimum height=7mm] (live) {live-ball\\foul?};
+  \node[plain, fill=offc!8, below=4mm of live, text width=13mm, minimum height=7mm] (adm) {penalties,\\rules engine};
+  \node[plain, fill=offc!8, minimum height=7mm, text width=15mm] (clk) at (adm -| ker) {between-play\\clock runoff};
+  \node[base, fill=keepc!10, draw=keepc!80!black, text width=11mm, minimum height=7mm] (st1) at (adm -| pre) {$s_{t+1}$, $\Delta t$};
+  \draw[arr] (st) -- (pre);
+  \draw[arr] (pre) -- (ker);
+  \draw[arr] (ker) -- (live);
+  \draw[arr] (live) -- (adm);
+  \draw[arr] (adm) -- (clk);
+  \draw[arr] (clk) -- (st1);
+  \draw[arr] (pre.north) -- ++(0,3mm) -| node[lab, above, pos=0.25] {yes: no play, enforce the foul} ([xshift=3mm]live.east) |- (adm.east);
+
+  % Inside the kernel.
+  \node[def, below=6mm of st1.south -| st.west, anchor=north west, text width=17mm, minimum height=11mm] (res)
+    {\textbf{result}\\ordinary, incomplete,\\sack, INT or\\lost fumble};
+  \node[def, right=5mm of res, text width=16mm, minimum height=11mm] (gain) {\textbf{gain}\\17 yardage bins,\\$-99$ to $+99$};
+  \node[def, right=5mm of gain, text width=16mm, minimum height=11mm] (td) {\textbf{TD or safety}\\gain reaches\\the goal line};
+  \draw[arr] (res) -- (gain);
+  \draw[arr] (gain) -- (td);
+  \node[draw=defc!80!black, densely dashed, rounded corners=2pt, inner sep=1.5mm,
+    fit=(res)(td)] (box) {};
+  \node[lab, text=defc!80!black, anchor=south west] at (box.north west) {inside the kernel};
+\end{tikzpicture}

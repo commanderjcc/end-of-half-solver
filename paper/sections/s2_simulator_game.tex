@@ -2,26 +2,169 @@
 \label{sec:sim}
 %======================================================================
 
-The chance player is \emph{football-mdp}, a transition model I built
-separately. Its core is a scrimmage \emph{kernel}: given the offense call (run,
-screen, short, deep), the defense call (Prevent, aggressive, balanced man,
-balanced zone) and field position, it draws a mechanism (ordinary play,
-incompletion, sack, interception, lost fumble) and then an integer-yard gain.
-Offense labels come from charting and tracking data. Most defense labels are
-inferred, and missing labels are kept as soft probabilities, so each snap adds
-log-likelihoods over all 16 call pairs, weighted by the product of the two
-label probabilities. The kernel is a hierarchical Bayesian ANOVA fit with the
-No-U-Turn Sampler on the 2022--2023 seasons, so sparse call pairs borrow
-strength from main effects. Simpler fitted models handle field goals,
-punts, the 2025 kickoff rules, tries, penalties and the between-play clock.
+The chance player is \emph{football-mdp}, a play-by-play transition model I
+built separately. Given the state and both calls, it returns a distribution
+over the next state and the time used, $P(s_{t+1}, \Delta t \mid s_t, o, d)$.
+Fig.~\ref{fig:transition} shows one scrimmage transition. A pre-snap foul can
+replace the play. Otherwise the scrimmage \emph{kernel} draws the play's
+result, a live-ball foul may follow, a rules engine administers penalties,
+downs, scores and changes of possession, and a clock model runs time off
+before the next snap. Every stage except the kernel is a rule or a simple
+fitted model; only the kernel sees the defense call.
 
-The defense call is the kernel's weakest input. On 2024 held-out snaps,
-defense labels add +0.004 nats per snap to log score, against +0.29 for the
-offense call (flattered by pass-depth labels taken after the play). Prevent,
-a late-half call, rests on 0.83\% of weighted training snaps, and 14 of its
-28 offense-by-field-position cells are empty. Several results below depend on
-how the kernel treats Prevent, so I return to it in
-Section~\ref{sec:failures}.
+\begin{figure}[t]
+\centering
+\input{figures/transition}
+\caption{One scrimmage transition in the simulator. Blue stages are rules or
+simple fitted models. The kernel (orange) is the only stage that sees the
+defense call: it draws a result, then a gain, and a gain that reaches the goal
+line scores.}
+\label{fig:transition}
+\end{figure}
+
+\subsection{Data and call labels}
+
+The data are nflverse play-by-play: 172{,}696 snaps from 1{,}424 games,
+2021--2025. I fit on 2022--2023, validate on 2024 and test on 2025. The kernel
+needs both teams' calls, which play-by-play does not record
+(Fig.~\ref{fig:labels}). FTN
+charting marks screens and Big Data Bowl tracking measures pass depth, so most
+2022--2024 offense calls are charted or measured. Elsewhere a screen imputer
+and a first-read depth model fill the gap; the depth model uses realized
+timing, so short versus deep is partly an after-the-fact label. The defense
+call is almost never observed. A three-class imputer assigns aggressive,
+balanced man and balanced zone from personnel, formation and coverage. Prevent
+comes from a rule on late-half context and alignment: it requires at least 35
+yards to goal in Q2, or a defensive lead and at least 25 yards to goal in Q4.
+On 40 plays I selected and checked on film, the rule had 82\% precision and
+74\% recall.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.72\columnwidth]{../presentation/figures/label_sources.pdf}
+\caption{Where each snap's call label comes from. Offense calls are mostly
+observed, charted or measured. Nearly every defense call is inferred; only
+2022 has charted coverage, and the Prevent rule labels a thin top slice.}
+\label{fig:labels}
+\end{figure}
+
+Inferred calls stay soft probabilities. Each snap's likelihood sums over all
+16 call pairs, weighted by the product of the two label probabilities, so a
+snap with uncertain coverage spreads its evidence across the defense calls it
+might have been.
+
+\subsection{The scrimmage kernel}
+
+The kernel conditions only on the two calls and one of seven field-position
+bands. Down, distance, score and clock matter only through the calls the
+coaches choose. A play first draws one
+of five results: an ordinary play, an incompletion, a sack, an interception or
+a lost fumble. It then draws a gain from 17 yardage bins spanning $-99$ to
+$+99$, and a gain that reaches the goal line scores; the touchdown tail is
+censored at the goal line rather than modeled as a separate event.
+
+Each logit is a hierarchical ANOVA over offense call $o$, defense call $d$
+and field band $f$,
+\begin{equation}
+\eta_{odf} = \beta + A_o + B_d + (AB)_{od} + (AF)_{of} + C_f ,
+\end{equation}
+with a HalfNormal(1) prior on the spread of each effect family. Partial pooling
+lets a sparse call pair borrow strength from its main effects, so an empty
+cell shrinks toward what the two calls predict separately. That shrinkage is
+regularization, not evidence. I fit the model with the No-U-Turn Sampler
+in NumPyro (four chains of 1{,}000 draws, no divergences).
+Section~\ref{sec:failures} re-solves the game on individual posterior draws.
+
+\subsection{Kicks, penalties and the clock}
+
+Field-goal success is logistic in
+distance. Punts draw from a historical donor law of 8{,}261 punts. Kickoffs
+follow the 2025 dynamic-kickoff rules, including onside kicks, and tries use
+Beta-Binomial conversion rates (95.0\% for the extra point and 47.9\% for two
+points). Penalties are staged: a pre-snap foul with a home/away rate, then a
+live-ball foul whose rate depends on the offense call, then administration.
+The between-play clock draws the runoff to the next snap given the offense's
+tempo and how the clock restarts. On all 2025 running- and
+ready-restart snaps its continuous ranked probability score is 2.92\,s,
+against 6.08\,s for a flat 30-second placeholder.
+
+\subsection{How well it fits}
+
+Each component matches its held-out rates (Fig.~\ref{fig:scorecard}). The
+kernel's main miss is the clock. It never sees the time remaining, so in the
+last two minutes of either half it predicts 2--4 percentage points too few
+incompletions and, in Q2, too few plays ending out of bounds
+(Fig.~\ref{fig:endhalf}). The real clock
+stops more often than the simulated one, so a simulated hurry-up offense
+loses slightly too much time between snaps.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\columnwidth]{../presentation/figures/easy_scorecard.pdf}
+\caption{Simulator components against held-out rates (2025; field goals
+2024), log scale. Kicks and tries in blue, penalty flags in green, the
+scrimmage kernel in orange.}
+\label{fig:scorecard}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.8\columnwidth]{../presentation/figures/end_of_half.pdf}
+\caption{Observed minus predicted rates, with 95\% intervals. The kernel does
+not see the clock, so it predicts too few incompletions in the last two
+minutes and, in Q2, too few out-of-bounds plays.}
+\label{fig:endhalf}
+\end{figure}
+
+
+\subsection{The weakest input: the defense call}
+
+The defense call is the kernel's weakest input. Adding the offense call to a
+field-position-only kernel raises the held-out log score from $-2.613$ to
+$-2.321$ nats per snap on 34{,}242 snaps from 2024 (and by a similar 0.26 on
+33{,}873 from 2025), though pass-depth labels taken after the play flatter
+it. Adding the defense labels gains only 0.004 (0.005 in 2025). That small
+gain describes the inferred labels, not the true effect of defensive calls.
+When I planted known defense effects in simulated data and refit from soft
+labels, the labels recovered only 53--76\% of each effect
+(Fig.~\ref{fig:recovery}), so any defense effect the kernel reports is
+attenuated toward zero.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\columnwidth]{../presentation/figures/recovery_slopes.pdf}
+\caption{Planted defense effects recovered after refitting, as a fraction of
+the truth. True calls recover nearly all of each effect, soft labels 53--76\%;
+blue is the recovery predicted in advance.}
+\label{fig:recovery}
+\end{figure}
+
+Prevent, the late-half call, is thinnest of all: 0.83\% of weighted
+training snaps (579 of 69{,}545), with 14 of its 28 offense-by-field-band
+cells empty. Table~\ref{tab:prevent} shows what the fitted kernel predicts
+against it at first-and-10 from the own 25. Short and deep passes gain about
+the same yards, but deep nearly triples the chance of a 20-yard gain and
+raises the sack rate from 0.8\% to 15.4\%. The screen column rests on 13
+weighted training snaps. Several results below depend on how the kernel treats Prevent, so I
+return to it in Section~\ref{sec:failures}.
+
+\begin{table}[t]
+\centering
+\caption{Fitted kernel against Prevent, 1st and 10 at the own 25}
+\label{tab:prevent}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Per call & Screen & Short & Deep \\
+\midrule
+Mean yards & 6.2 & 6.4 & 6.6 \\
+First down or TD & 24\% & 27\% & 30\% \\
+Gain of 20+ & 6.3\% & 5.6\% & 16.1\% \\
+Sack & 0.1\% & 0.8\% & 15.4\% \\
+Turnover & 2.0\% & 3.4\% & 4.6\% \\
+Incomplete & 19\% & 36\% & 35\% \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 %======================================================================
 \section{The Game}

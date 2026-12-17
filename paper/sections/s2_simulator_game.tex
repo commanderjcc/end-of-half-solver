@@ -176,26 +176,31 @@ the half at 0:00, after which only an untimed try remains.}
 \label{fig:flow}
 \end{figure*}
 
-\textbf{Players and payoffs.} Two coaches play, and the simulator is chance. A
+\subsection{Players and payoffs}
+
+The two coaches are the players, and the simulator acts as chance. A
 game starts at the first scrimmage snap with 2:00 or less left in Q2 or Q4 and
 ends at 0:00, after any untimed try. In Q4 team $A$ receives $U_A = 1$,
 $\tfrac12$ or $0$ for a win, tie or loss (overtime is out of scope). In Q2, $U_A$ is a learned win probability at the
 second-half kickoff. Team $B$ receives $1-U_A$, so the game is zero-sum. The snap state
 $s = (t, m, y, d, g, \tau_O, \tau_D, r)$ holds the clock, the offense's
 margin, yard line, down, distance, both teams' timeouts and, in Q2, which team
-receives the second-half kickoff. The state is public; only the opponent's
-current call is hidden (Fig.~\ref{fig:flow}).
+receives the second-half kickoff. Both coaches see the whole state. The only
+hidden information is the opponent's call on the current snap
+(Fig.~\ref{fig:flow}).
 
-\textbf{Simultaneous snap calls.} Alternating moves, as in the baseball
-model, would let one coach see the other's play call, so I model each snap as
-a zero-sum matrix game (Fig.~\ref{fig:matrix}). Kneel, spike, field goal and punt do not depend on the
-defense call, so they enter as rows that are constant across columns. Each
-cell holds the offense's expected continuation value. Let the $4\times4$ scrimmage block have
-value $v_s$ and let the best special action available in $s$ be worth $c$.
-Then the snap is worth $V(s) = \max(c, v_s)$. The offense can secure
-either number, and the defense holds every scrimmage row to at most $v_s$ with its
-scrimmage equilibrium. My solver takes a special action only when it is
-worth strictly more than $v_s$.
+\subsection{Simultaneous snap calls}
+
+Melville et al.\ let the players in baseball move in turn. In football that
+would let one coach see the other's call before making their own, so I model
+each snap as a zero-sum matrix game (Fig.~\ref{fig:matrix}). Kneel, spike,
+field goal and punt do not depend on the defense call, so they enter as rows
+that are constant across columns. Each cell holds the offense's expected
+continuation value. Let the $4\times4$ scrimmage block have value $v_s$ and
+let the best special action available in $s$ be worth $c$. Then the snap is
+worth $V(s) = \max(c, v_s)$. The offense can guarantee either number, and the
+defense's scrimmage equilibrium holds every scrimmage row to at most $v_s$. My
+solver takes a special action only when it is worth strictly more than $v_s$.
 
 \begin{figure}[t]
 \centering
@@ -204,27 +209,33 @@ worth strictly more than $v_s$.
 \label{fig:matrix}
 \end{figure}
 
-\textbf{Sequential clock decisions.} Both coaches see a timeout the
-moment it is called, so I model the clock sequentially. At a dead ball with the clock
-running, the offense may call a timeout. If it does not, the defense may. If
-neither does, the offense picks a tempo (hurry, normal or drain), each with
-a fitted runoff law; a timeout comes after a fitted delay. Every clock node
-is a max or a min, so equilibrium mixing happens only at the snap.
+\subsection{Sequential clock decisions}
 
-\textbf{Possession ends.} After a touchdown the scoring team chooses an extra
-point or a two-point try. The kicking team then chooses a regular or an onside
-kick. The other team usually gets the next possession, but if the kicking team
-recovers an onside kick or a muffed punt, it gets a new one. The fitted NFL
-policy has no two-point, spike or onside action.
+A timeout is visible the moment it is called, so I model the clock
+sequentially. At a dead ball with the clock running, the offense may call a
+timeout. If it does not, the defense may. If neither does, the offense picks a
+tempo (hurry, normal or drain), each with a fitted runoff law; a timeout comes
+after a fitted delay. Each clock node is a plain max or min, so the only mixed
+strategies are at the snap.
 
-\textbf{Solution concept.} The result is a finite-horizon version of Shapley's
-stochastic game~\cite{shapley1953}. Backward induction gives a value at each
-public state. At each snap $v_s = \max_{p}\min_{q} p^\top M(s)\,q$, where $p$ and $q$
+\subsection{Tries and kickoffs}
+
+After a touchdown the scoring team chooses an extra point or a two-point try.
+The kicking team then chooses a regular or an onside kick. The other team
+usually gets the next possession, but if the kicking team recovers an onside
+kick or a muffed punt, it keeps the ball. The fitted NFL policy has no
+two-point, spike or onside action.
+
+\subsection{Solution concept}
+
+This is a finite-horizon version of Shapley's stochastic
+game~\cite{shapley1953}. Backward induction gives a value at each public
+state. At each snap $v_s = \max_{p}\min_{q} p^\top M(s)\,q$, where $p$ and $q$
 are the offense and defense mixtures and each entry of $M(s)$ averages the
-continuation values of the play's possible outcomes. My equilibrium solvers (Section~\ref{sec:solve})
-play maximin strategies. In the planning game these secure at least the value
-in expectation against any opponent, and they ignore the opponent's
-tendencies. The solver's search order lists Prevent first, so some ties go to
+continuation values of the play's possible outcomes. My equilibrium solvers
+(Section~\ref{sec:solve}) play maximin strategies. Against any opponent they
+earn at least the game value in expectation, but they do not try to exploit
+an opponent's tendencies. The solver lists Prevent first, so some ties go to
 Prevent; Section~\ref{sec:failures} shows this barely changes how often it is
 called.
 

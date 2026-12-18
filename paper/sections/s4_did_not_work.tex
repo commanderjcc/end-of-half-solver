@@ -122,6 +122,24 @@ plays the best pure response to the fitted NFL call mix at each snap. It
 scores slightly higher than \half{} against that policy (0.548 vs 0.543 in Q2,
 0.582 vs 0.580 in Q4) and ties \half{} head to head.
 
+\emph{Split the clock by quarter.} \half{} uses one clock model for both
+halves. \coach{half\_quarter\_clock} fits play durations and out-of-bounds
+rates separately on the final two minutes of Q2 and of Q4, keeping the
+simulator fixed, so each quarter gets its own value table. Over 240 Q2 and 193
+Q4 starts, with 8 repetitions in both seats, it tied \half{}: 0.501 [0.500, 0.503]
+in Q2 and 0.498 [0.496, 0.501] in Q4.
+
+\emph{Plan the whole game.} The \coach{game} coach extends the same backward
+induction to all 30 minutes of each half. Solving the second half first gives
+the value of receiving the second-half kickoff, so the first half needs no
+win-probability leaf at halftime. Margins run to $\pm21$, which takes 129
+tables and about 60~GB. In Q4's last two minutes its tables match \half's to
+within rounding, and it tied \half{} there (0.500 [0.500, 0.501]). It did much
+better against the fitted NFL policy from earlier starts: 0.750 [0.719, 0.779]
+from the opening kickoff and 0.642 [0.625, 0.657] from the second-half kickoff.
+These are wins inside the simulator against replayed NFL calls, over many more
+decisions than the end-of-half tournaments.
+
 % \emph{Reinforcement learning.} Against a fixed opponent, the end of a half is a
 % single-agent MDP over the full simulator, including the penalties and uncapped
 % distances \half{} ignores. One step of approximate policy iteration (437{,}000

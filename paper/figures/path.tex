@@ -9,7 +9,7 @@
   \node[good, right=of s1] (o1) {beats NFL policy (Q2 0.52, Q4 0.57)};
   \node[stage, below=of s1] (s2) {\textbf{2. Possession solver}\\drive ends scored by WP leaf};
   \node[bad, right=of s2] (o2) {turns the ball over on downs to a leader who can kneel};
-  \node[stage, below=of s2] (s3) {\textbf{3. Patch the leaf}\\kneel-out floor, monotone fit};
+  \node[stage, below=of s2] (s3) {\textbf{3. Patch the WP leaf model}\\kneel-out floor, monotone fit};
   \node[bad, right=of s3] (o3) {still prices +2 like +3; kicks the extra point after a TD from down 5};
   \node[stage, below=of s3] (s4) {\textbf{4. Tree search (MCTS)}\\rollouts + Exp3, then EP + UCB};
   \node[bad, right=of s4] (o4) {rollouts lose to NFL policy; EP version ties it, loses to \coach{half}};
@@ -21,5 +21,5 @@
   \node[tie, right=of s7] (o7) {ties or small losses head to head};
   \foreach \a/\b in {s1/s2, s2/s3, s3/s4, s4/s5, s5/s6, s6/s7} \draw[arr] (\a) -- (\b);
   \foreach \i in {1,...,7} \draw[chc, line width=0.4pt] (s\i) -- (o\i);
-  \draw[arr, chc, densely dashed] (o3.east) to[bend left=35] node[lab, right, align=left] {replace\\the leaf} (s6.east -| o6.east);
+  % \draw[arr, chc, densely dashed] (o3.east) to[bend left=35] node[lab, right, align=left] {replace\\the leaf} (s6.east -| o6.east);
 \end{tikzpicture}

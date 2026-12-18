@@ -6,14 +6,12 @@ y  name                     q2  q2lo    q2hi    q4  q4lo    q4hi
 3  EPA-possession           .53046 .52808 .53295 .53989 .53254 .54820
 4  half\_exploit            .54773 .54515 .55053 .58166 .57157 .59267
 5  no-Prevent               .54521 .54283 .54779 .57518 .56471 .58668
-6  rl                       .54289 .54029 .54545 .57880 .56822 .58981
 }\vsemp
 \pgfplotstableread{
 y  name                     q2  q2lo    q2hi    q4  q4lo    q4hi
 2  possession               .48946 .48741 .49141 .49369 .48953 .49757
 4  half\_exploit            .49804 .49599 .50021 .49827 .49314 .50335
 5  no-Prevent               .49621 .49431 .49814 .49779 .49315 .50205
-6  rl                       .49988 .49972 .50002 .49833 .49563 .50086
 }\vshalf
 \pgfplotstablecreatecol[expr={\thisrow{q2}-\thisrow{q2lo}}]{q2m}\vsemp
 \pgfplotstablecreatecol[expr={\thisrow{q2hi}-\thisrow{q2}}]{q2p}\vsemp
@@ -25,14 +23,14 @@ y  name                     q2  q2lo    q2hi    q4  q4lo    q4hi
 \pgfplotstablecreatecol[expr={\thisrow{q4hi}-\thisrow{q4}}]{q4p}\vshalf
 \begin{tikzpicture}
 \begin{groupplot}[group style={group size=2 by 1, horizontal sep=3mm, yticklabels at=edge left},
-    papr, height=40mm, y dir=reverse, ymin=0.4, ymax=6.6,
-    ytick={1,...,6}, yticklabels={\coach{half}, \coach{possession}, EPA poss., \coach{half\_exploit}, no Prevent, \coach{rl}},
+    papr, height=40mm, y dir=reverse, ymin=0.4, ymax=5.6,
+    ytick={1,...,5}, yticklabels={\coach{half}, \coach{possession}, EPA poss., \coach{half\_exploit}, no Prevent},
     xmajorgrids, axis x line*=bottom, axis y line*=left,
     xticklabel style={/pgf/number format/fixed, /pgf/number format/precision=2}]
   \nextgroupplot[width=0.59\columnwidth, xmin=0.495, xmax=0.60, xtick={0.50,0.55,0.60},
       title={vs empirical NFL policy}, title style={font=\scriptsize, text=inkc},
       legend style={at={(0.03,0.03)}, anchor=south west, fill=white, draw=chc!40}, legend cell align=left]
-    \draw[chc, densely dashed] (axis cs:0.5,0.4) -- (axis cs:0.5,6.6);
+    \draw[chc, densely dashed] (axis cs:0.5,0.4) -- (axis cs:0.5,5.6);
     \addplot[only marks, mark=*, mark size=1.6pt, offc, error bars/.cd, x dir=both, x explicit,
         error bar style={line width=0.8pt}, error mark=none]
       table[x=q2, y expr=\thisrow{y}-0.15, x error minus=q2m, x error plus=q2p]{\vsemp};
@@ -42,7 +40,7 @@ y  name                     q2  q2lo    q2hi    q4  q4lo    q4hi
     \legend{Q2, Q4}
   \nextgroupplot[width=0.48\columnwidth, xmin=0.485, xmax=0.505, xtick={0.49,0.50},
       title={vs \coach{half}}, title style={font=\scriptsize, text=inkc}]
-    \draw[chc, densely dashed] (axis cs:0.5,0.4) -- (axis cs:0.5,6.6);
+    \draw[chc, densely dashed] (axis cs:0.5,0.4) -- (axis cs:0.5,5.6);
     \addplot[only marks, mark=*, mark size=1.6pt, offc, error bars/.cd, x dir=both, x explicit,
         error bar style={line width=0.8pt}, error mark=none]
       table[x=q2, y expr=\thisrow{y}-0.15, x error minus=q2m, x error plus=q2p]{\vshalf};

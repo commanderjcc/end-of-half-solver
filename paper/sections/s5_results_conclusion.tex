@@ -1,41 +1,55 @@
-\section{Tournament}
+\section{Results}
 \label{sec:results}
 %======================================================================
 
-The \emph{full-pool} run starts from the first snap at or under 2:00 of
-every eligible 2024 regular-season game (240 Q2 and 193 Q4
-starts). Each pairing plays every start 24 times from both seats with shared
-seeds. For one seat swap, coach $X$'s
-score against $Y$ is $S = \tfrac12[U_A(X\text{ as }A) + 1 - U_A(Y\text{ as
-}A)]$, so 0.5 is even. Scores average the 24 repetitions at each start and
-weight all starts equally. The fitted NFL policy, \coach{empirical}, replays
-NFL frequencies fitted on 2021--2023 for calls, fourth downs, tempo and
-timeouts, and kneels out the clock when it can.
+I pitted each coach against the fitted NFL policy, and against \half. Each match starts
+from the first snap at or under 2:00 of every eligible 2024 regular-season
+game (240 Q2 and 193 Q4 starts) and plays each start 24 times with each coach
+in each seat, using shared random seeds. A coach's score is its average win
+probability over the two seats, so 0.5 is even and 0.54 means 4 WP points
+better.
+
+The opponents and challengers are:
+\begin{itemize}
+\item \coach{empirical}, the fitted NFL policy: it replays 2021--2023 NFL
+frequencies for calls, fourth downs, tempo and timeouts, and kneels out the
+clock when it can.
+\item \half, the full-half solver (Section~\ref{sec:solve}).
+\item \coach{possession} and its EPA version (Section~\ref{sec:failures}),
+which solve only the current drive.
+\item \coach{half\_exploit} and no Prevent: two attempts to beat \half{} by
+exploiting the NFL call mix or dropping Prevent.
+\end{itemize}
 
 \begin{figure}[t]
 \centering
 \input{figures/forest}
-\caption{Full-pool run: paired scores with 95\% scenario-bootstrap
-intervals; 207{,}840 games. Left: all six coaches beat the NFL policy. Right:
-none of the four challengers run against \half{} beats it head to head.}
+\caption{Each coach's score in its two matches, with 95\% scenario-bootstrap
+intervals. Left: every coach beats the NFL policy. Right: no challenger beats
+\half{} head to head. \half{} has no right-hand point because it would play
+itself, and EPA possession was only run against \half{} in the smaller
+tournament of Section~\ref{sec:failures}.}
 \label{fig:forest}
 \end{figure}
 
-\half{} scores 0.543 in Q2 and 0.580 in Q4 against the NFL policy, about 4
-and 8 WP points above even (Fig.~\ref{fig:forest}). Solving the possession
-gives most of this (\coach{possession}: 0.537, 0.576). Solving the whole half
-adds a small edge that the paired design can detect: \coach{possession} loses
-to \half{} 0.489 in Q2 and 0.494 in Q4. \coach{half\_exploit} scores highest
-against the NFL policy, which it is built to exploit, and ties \half. Without
-Prevent, the solver loses slightly to \half{} in Q2 (0.496), and \coach{rl}
-ties it.
+Fig.~\ref{fig:forest} gives three findings.
+\begin{itemize}
+\item \emph{\half{} beats NFL coaching}: 0.543 in Q2 and 0.580 in Q4, about 4
+and 8 WP points above even.
+\item \emph{Most of the gain comes from understanding the drive.} \coach{possession}
+scores 0.537 and 0.576 against the NFL policy. Solving the whole half adds a
+small but detectable edge: \coach{possession} loses to \half{} 0.489 in Q2 and
+0.494 in Q4.
+\item \emph{Nothing beats \half.} \coach{half\_exploit} scores highest against
+the NFL policy, which it is built to exploit, but ties \half. Dropping Prevent
+loses slightly in Q2 (0.496).
+\end{itemize}
 
-The solved strategies differ from NFL habits mostly in pass depth. In
-Fig.~\ref{fig:drill}, a Q4 drive down 3, the possession solver's opening call
-switches from short to deep near 1:15. On matched 2025 states, \half{} calls
-far more screens than NFL offenses before halftime (26\% vs 4\% with
+The solver differs from NFL habits mostly in pass depth. On matched 2025
+states, \half{} calls far more screens before halftime (26\% vs 4\% with
 61--90\,s left) and far more deep passes at the end of games (56\% vs 24\% in
-the last 30\,s of Q4).
+the last 30\,s of Q4). Fig.~\ref{fig:drill} shows one case: down 3 in Q4, the
+opening call switches from short to deep near 1:15.
 
 \begin{figure}[t]
 \centering
@@ -46,24 +60,23 @@ tables). Dashed: without Prevent.}
 \label{fig:drill}
 \end{figure}
 
-%======================================================================
-\section{Do Real Calls That Agree Do Better?}
+\section{Limitations}
+\subsection{Do real calls that agree with \half{} do better?}
 \label{sec:validation}
-%======================================================================
 
-I scored 20{,}521 real end-of-half snaps from 2021--2025. An offensive call's \emph{regret} is the win probability it gives up
-against \half's equilibrium defense: $V^*(s) - u(a, \sigma^*)$, where
-$V^*(s)$ is the equilibrium value at $s$ and $u(a,\sigma^*)$ is call $a$'s value against defense mixture $\sigma^*$,
-computed from the pre-snap state; some observed call labels use information from the play itself. Regressing the play's nflverse WP change on
-regret, with state controls and game-clustered errors, each WP point of regret
-goes with a 0.47 [0.32, 0.62]-point smaller WP change
-(Fig.~\ref{fig:regret}). A slope of $-1$ is not expected, because nflverse values
-historical play and \half{} values optimized play. The association is
-concentrated: fourth downs are 11\% of snaps but carry half of it, and for run
-and pass calls whose labels were recorded before the snap, the slope is only
-$-0.08$ [$-0.23$, $+0.08$]. A whole-game test like the baseball study's points
-the same way but is not significant: the team with lower mean regret on
-non-kneel snaps won 54.1\% of 492 Q4 games ($p = 0.08$).
+Outside the simulator, I scored 20{,}521 real end-of-half snaps from
+2021--2025. A call's \emph{regret} is the win probability it gives up against
+\half's equilibrium defense: the equilibrium value $V^*(s)$ minus call $a$'s
+value against the defense mixture, $u(a, \sigma^*)$, both from the pre-snap
+state. Regressing each play's nflverse WP change on regret, with
+state controls and game-clustered errors, each point of regret goes with a
+0.47 [0.32, 0.62]-point smaller WP change (Fig.~\ref{fig:regret}).
+
+The association is narrow. Fourth downs are 11\% of snaps but carry half of
+the association. For run and pass calls labeled before the snap, the slope is only $-0.08$
+[$-0.23$, $+0.08$].
+At the game level, the team with lower mean regret won 54.1\% of 492 Q4 games
+($p = 0.08$).
 
 \begin{figure}[t]
 \centering
@@ -74,16 +87,17 @@ intervals. A one-for-one slope is not expected (see text).}
 \label{fig:regret}
 \end{figure}
 
-%======================================================================
-\section{Limitations and Conclusion}
-%======================================================================
+\subsection{Transition Model Concerns}
 
-Every tournament result depends on a simulator whose defensive effects are
-weakly identified. The kernel does not see the clock. In the last two minutes
-it predicts too few incompletions, so hurry-up offenses can lose too much time
-between snaps. The RL check tuned only offensive calls against a fixed
-opponent, Q2 still uses the leaf at halftime, and the real-game association is
-not causal.
+Every tournament result depends on a model that isn't very informative about defensive effects. 
+In particular, Prevent defense is not well captured, which limits how much we are able to glean about its importance.
+Additionally, the types of passing plays run during the end of the half are different from the rest of the game.
+In the last two minutes it predicts too few incompletions, so hurry-up offenses can lose too much time
+between snaps. This gives me great reservation about recommending any particular strategy produced by this model.
+
+%======================================================================
+\section{Conclusion}
+%======================================================================
 
 Treating the last two minutes as a game between coaches produced \half, which
 beats a fitted NFL policy by 4--8 WP points in simulation; no other coach I

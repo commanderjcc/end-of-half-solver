@@ -12,8 +12,8 @@ a learned win-probability model. In Q2 that model still values the state at
 halftime. Against a fitted NFL policy, \half{} scores 0.543 in Q2 and 0.580
 in Q4, about 4 and 8 percentage points above even. None of the other coaches
 I tested shows a clear head-to-head advantage over it. They include tree
-search, an expected-points objective, a variant that exploits the NFL policy
-and a reinforcement-learning refinement. On 20{,}521 real end-of-half snaps,
+search, an expected-points objective and a variant that exploits the NFL
+policy. On 20{,}521 real end-of-half snaps,
 after adjusting for the pre-snap state, offensive calls that give up more
 estimated win probability against \half's equilibrium defense go with smaller
 nflverse win-probability changes on the play. Half of this association comes
@@ -56,5 +56,5 @@ of an NFL half.
 Section~\ref{sec:sim} describes the simulator and Section~\ref{sec:game} the
 game. Section~\ref{sec:solve} explains how \half{} attempts to solve it,
 Section~\ref{sec:failures} covers the approaches that did not work, and
-Sections~\ref{sec:results} and~\ref{sec:validation} test \half{} in simulation
-and against real NFL calls.
+Section~\ref{sec:results} tests \half{} in simulation and against real NFL
+calls.

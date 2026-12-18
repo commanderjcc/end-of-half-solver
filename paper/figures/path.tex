@@ -17,7 +17,7 @@
   \node[bad, right=of s5] (o5) {most points, fewer Q4 wins: rarely kneels with a lead};
   \node[stage, below=of s5, draw=keepc, line width=0.9pt] (s6) {\textbf{6. \coach{half}}\\solve the next possession};
   \node[good, right=of s6] (o6) {beats NFL policy (Q2 0.543, Q4 0.580)};
-  \node[stage, below=of s6] (s7) {\textbf{7. Try to beat \coach{half}}\\no Prevent, exploit, RL step};
+  \node[stage, below=of s6] (s7) {\textbf{7. Try to beat \coach{half}}\\no Prevent, exploit};
   \node[tie, right=of s7] (o7) {ties or small losses head to head};
   \foreach \a/\b in {s1/s2, s2/s3, s3/s4, s4/s5, s5/s6, s6/s7} \draw[arr] (\a) -- (\b);
   \foreach \i in {1,...,7} \draw[chc, line width=0.4pt] (s\i) -- (o\i);
